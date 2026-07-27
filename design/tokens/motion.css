@@ -1,0 +1,21 @@
+:root{
+  /* Spring-based, gentle overshoot. 200–350ms for UI; Echo owns anything longer. */
+  --ease-spring:cubic-bezier(0.34,1.56,0.64,1); /* @kind other */
+  --ease-out:cubic-bezier(0.22,1,0.36,1); /* @kind other */
+  --ease-in-out:cubic-bezier(0.65,0,0.35,1); /* @kind other */
+
+  --dur-fast:180ms; /* @kind other */
+  --dur-ui:240ms; /* @kind other */
+  --dur-ui-slow:340ms; /* @kind other */
+  --dur-echo-bloom:800ms; /* @kind other */
+  --dur-echo-breathe:4000ms; /* @kind other */
+
+  --transition-ui:all var(--dur-ui) var(--ease-spring);
+  --press-scale:0.97; /* @kind other */
+  --hover-lift:translateY(-1px); /* @kind other */
+}
+
+@keyframes echo-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+@keyframes echo-ripple{0%{transform:scale(0.85);opacity:0.55}100%{transform:scale(1.6);opacity:0}}
+@keyframes echo-bloom{0%{transform:scale(0.9);opacity:0.7}100%{transform:scale(2.1);opacity:0}}
+@keyframes echo-shimmer{0%,100%{opacity:0.5}50%{opacity:1}}

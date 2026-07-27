@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "echolog-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["expo", "start", "--web", "--port", "8090"],
+      "port": 8090,
+      "autoPort": false
+    },
+    {
+      "name": "design-mock",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--yes", "http-server", "design/mock", "-p", "8091", "-c-1"],
+      "port": 8091,
+      "autoPort": false
+    }
+  ]
+}

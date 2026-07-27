@@ -1,0 +1,26 @@
+:root{
+  /* Corner radii — everything chubby and soft, no sharp rectangles */
+  --radius-card:24px;
+  --radius-sheet:28px;        /* top corners of bottom sheets */
+  --radius-field:18px;
+  --radius-chip:999px;
+  --radius-pill:999px;
+  --radius-stage:32px;        /* the dark Echo panel */
+  --radius-sm:12px;
+
+  /* Shadows — one soft layer only. Depth comes from Echo's glow. */
+  --shadow-card:0 12px 32px rgba(28,22,51,0.06);
+  --shadow-raised:0 16px 40px rgba(28,22,51,0.08);
+  --shadow-sheet:0 -12px 40px rgba(28,22,51,0.10);
+  --shadow-pill:0 8px 20px rgba(109,93,246,0.24);
+  --shadow-none:none;
+
+  /* Echo's glow — the real depth system */
+  --glow-echo:0 0 60px rgba(142,123,255,0.45), 0 0 120px rgba(94,234,212,0.20);
+  --glow-echo-soft:0 0 40px rgba(142,123,255,0.28);
+
+  --border-width:1px;
+  --border-hair:1px solid var(--line);
+  --focus-outline:2px solid var(--focus-ring);
+  --focus-offset:2px;
+}

@@ -1,0 +1,78 @@
+:root{
+  /* ── Light stack (app chrome) ───────────────────────────── */
+  --paper:#FAF8F4;            /* warm cream — app background */
+  --wash:#EFEBFA;             /* lavender wash — grouped sections */
+  --card:#FFFFFF;             /* cards & sheets */
+  --ink:#1C1633;              /* primary text — violet-black, never pure black */
+  --ink-soft:#6E6787;         /* secondary text */
+  --line:#E5E0F2;             /* hairline borders */
+
+  /* ── Brand + stage ──────────────────────────────────────── */
+  --violet:#6D5DF6;           /* primary actions, active states */
+  --violet-press:#5A4AE0;     /* pressed / darkened primary */
+  --violet-tint:#E8E4FE;      /* tonal lavender fill (secondary buttons, chips) */
+  --stage:#17132B;            /* dark violet field behind Echo */
+  --stage-raised:#221B3F;     /* raised surface on the stage */
+  --stage-line:#332A57;       /* hairline on the stage */
+  --stage-ink:#F4F1FF;        /* text on the stage */
+  --stage-ink-soft:#A79FC7;   /* secondary text on the stage */
+
+  /* ── Echo gradient ──────────────────────────────────────── */
+  --echo-1:#8E7BFF;           /* violet end */
+  --echo-2:#5EEAD4;           /* teal end */
+  --echo-glow:radial-gradient(circle at 50% 45%, var(--echo-1) 0%, #7B8FFC 42%, var(--echo-2) 100%);
+
+  /* ── Mood ramp 1→5 (tints stage, Echo glow, mood UI) ────── */
+  --mood-1:#A78BFA;           /* low   — muted violet */
+  --mood-2:#8FA6E8;           /* down  — dusty blue */
+  --mood-3:#5EEAD4;           /* neutral — teal */
+  --mood-4:#FFC978;           /* good  — warm amber */
+  --mood-5:#FF9E7D;           /* great — soft coral */
+
+  /* ── Semantic ───────────────────────────────────────────── */
+  --success:#5EEAD4;
+  --danger:#F87171;           /* soft coral-red, never alarm red */
+  --focus-ring:#8E7BFF;
+
+  /* ── Semantic aliases (use these in components) ─────────── */
+  --bg-app:var(--paper);
+  --bg-group:var(--wash);
+  --surface-card:var(--card);
+  --surface-sheet:var(--card);
+  --surface-stage:var(--stage);
+  --surface-stage-raised:var(--stage-raised);
+  --text-heading:var(--ink);
+  --text-body:var(--ink);
+  --text-muted:var(--ink-soft);
+  --text-on-violet:#FFFFFF;
+  --text-on-stage:var(--stage-ink);
+  --text-on-stage-muted:var(--stage-ink-soft);
+  --border-hairline:var(--line);
+  --border-stage:var(--stage-line);
+  --action-primary:var(--violet);
+  --action-primary-press:var(--violet-press);
+  --action-tonal:var(--violet-tint);
+  --action-tonal-press:#DCD5FD;
+  --action-tonal-ink:var(--violet);
+  --glass-blur:0px; /* @kind other */
+}
+
+/* Night mode = the night stack everywhere. Surfaces go glass:
+   translucent white fills + hairlines + backdrop blur over the stage. */
+[data-theme="night"]{
+  --bg-app:var(--stage);
+  --bg-group:rgba(255,255,255,0.045);
+  --surface-card:rgba(255,255,255,0.07);
+  --surface-sheet:rgba(34,27,63,0.78);
+  --text-heading:var(--stage-ink);
+  --text-body:var(--stage-ink);
+  --text-muted:var(--stage-ink-soft);
+  --border-hairline:rgba(255,255,255,0.14);
+  --action-tonal:rgba(255,255,255,0.10);
+  --action-tonal-press:rgba(255,255,255,0.16);
+  --action-tonal-ink:#B3A7FF;
+  --shadow-card:0 12px 32px rgba(0,0,0,0.30);
+  --shadow-raised:0 16px 40px rgba(0,0,0,0.36);
+  --shadow-sheet:0 -12px 40px rgba(0,0,0,0.40);
+  --glass-blur:22px; /* @kind other */
+}
