@@ -1,65 +1,114 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { EchoOrb } from '@/components/echo/EchoOrb';
-import { Card } from '@/components/ui/Card';
+import { MiniEchoMark } from '@/components/echo/MiniEchoMark';
 import { Chip } from '@/components/ui/Chip';
 import { Screen } from '@/components/ui/Screen';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { friendlyDate } from '@/lib/dates';
-import { colors, fonts, spacing, type } from '@/theme/tokens';
+import { RecordingOverlay } from '@/features/recording/RecordingOverlay';
+import { useRecorder, type RecordingResult } from '@/features/recording/useRecorder';
+import { eyebrowDate } from '@/lib/dates';
+import { colors, controls, fonts, radii, shadows, spacing, type } from '@/theme/tokens';
 
-function sessionLabel(status: string): { label: string; tone: 'neutral' | 'accent' } {
-  switch (status) {
-    case 'ready':
-      return { label: 'connected', tone: 'accent' };
-    case 'unconfigured':
-      return { label: 'supabase not configured — see README', tone: 'neutral' };
-    case 'error':
-      return { label: 'connection error', tone: 'neutral' };
-    default:
-      return { label: 'connecting…', tone: 'neutral' };
-  }
-}
-
-function notYet() {
-  Alert.alert('coming on day 2', 'recording is next: speak → review → save.');
+function typeFallbackComingSoon() {
+  Alert.alert('typing lands on day 6', 'for now, echolog is voice-first.');
 }
 
 export default function TalkScreen() {
   const auth = useAuth();
-  const status = sessionLabel(auth.status);
+  const [overlayOpen, setOverlayOpen] = useState(false);
+
+  const handleFinish = useCallback((result: RecordingResult) => {
+    setOverlayOpen(false);
+    if (result.tooShort) {
+      Alert.alert("didn't catch that", 'try again — even one sentence is plenty.');
+      return;
+    }
+    const secs = Math.round(result.durationMs / 1000);
+    // Day 3 sends result.uri through transcribe → parse-entry → review.
+    console.log('recording finished', result.uri);
+    Alert.alert('got it', `${secs}s recorded. transcription lands on day 3.`);
+  }, []);
+
+  const recorder = useRecorder(handleFinish);
+
+  const startRecording = useCallback(async () => {
+    const started = await recorder.start();
+    if (started) {
+      setOverlayOpen(true);
+    } else if (recorder.permissionDenied) {
+      Alert.alert(
+        'microphone is off',
+        'enable the mic in system settings, or type your log instead (coming day 6).'
+      );
+    }
+  }, [recorder]);
+
+  const cancelRecording = useCallback(() => {
+    setOverlayOpen(false);
+    recorder.cancel();
+  }, [recorder]);
 
   return (
     <Screen>
       <View style={styles.header}>
-        <Text style={type.caption}>{friendlyDate()}</Text>
-        <Text style={type.display}>today</Text>
-      </View>
-
-      <Card style={styles.todayStrip}>
-        <Text style={type.caption}>logged today</Text>
-        <Text style={styles.todayEmpty}>nothing yet — say something</Text>
-      </Card>
-
-      <View style={styles.orbArea}>
-        <EchoOrb />
-      </View>
-
-      <View style={styles.controls}>
-        <Pressable style={styles.keyboardButton} onPress={notYet} hitSlop={12}>
-          <Ionicons name="create-outline" size={22} color={colors.textSecondary} />
-        </Pressable>
-        <Pressable
-          style={({ pressed }) => [styles.talkButton, pressed && styles.talkButtonPressed]}
-          onPress={notYet}
-        >
-          <Ionicons name="mic" size={30} color={colors.bg} />
-        </Pressable>
-        <View style={styles.statusSlot}>
-          <Chip label={status.label} tone={status.tone} />
+        <View>
+          <Text style={type.eyebrow}>{eyebrowDate()}</Text>
+          <Text style={[type.display1, styles.headline]}>today</Text>
         </View>
+        <Pressable style={styles.echoButton} onPress={() => router.push('/settings')}>
+          <MiniEchoMark size={26} />
+        </Pressable>
       </View>
+
+      <Text style={styles.loggedLabel}>logged today</Text>
+      <View style={styles.chipRow}>
+        {auth.status === 'unconfigured' ? (
+          <Chip label="supabase not configured — see README" />
+        ) : auth.status === 'error' ? (
+          <Chip label="connection error" />
+        ) : (
+          <Chip label="nothing yet — say something" />
+        )}
+      </View>
+
+      <View style={styles.stage}>
+        <LinearGradient
+          colors={['rgba(94,234,212,0.11)', 'rgba(94,234,212,0)']}
+          style={styles.stageGlow}
+        />
+        <View style={styles.orbArea}>
+          <EchoOrb size={128} />
+        </View>
+        <Text style={styles.stageHint}>talk for fifteen seconds</Text>
+        <Pressable
+          style={({ pressed }) => [styles.talkButton, pressed && styles.pressed]}
+          onPress={startRecording}
+          disabled={recorder.phase !== 'idle'}
+        >
+          <Ionicons name="mic" size={30} color={colors.stageInk} />
+        </Pressable>
+        <Pressable style={styles.typeInstead} onPress={typeFallbackComingSoon} hitSlop={8}>
+          <Ionicons name="create-outline" size={16} color={colors.stageTonalInk} />
+          <Text style={styles.typeInsteadLabel}>type instead</Text>
+        </Pressable>
+      </View>
+
+      <RecordingOverlay
+        visible={overlayOpen}
+        durationMillis={recorder.durationMillis}
+        level={recorder.level}
+        onStop={recorder.finish}
+        onCancel={cancelRecording}
+        onTypeInstead={() => {
+          cancelRecording();
+          typeFallbackComingSoon();
+        }}
+      />
     </Screen>
   );
 }
@@ -67,52 +116,86 @@ export default function TalkScreen() {
 const styles = StyleSheet.create({
   header: {
     marginTop: spacing.md,
-    gap: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
   },
-  todayStrip: {
+  headline: {
+    marginTop: 6,
+  },
+  echoButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.card,
+  },
+  loggedLabel: {
     marginTop: spacing.lg,
-    gap: spacing.xs,
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    color: colors.inkSoft,
   },
-  todayEmpty: {
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    color: colors.textFaint,
+  chipRow: {
+    marginTop: 10,
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  stage: {
+    marginTop: 22,
+    marginBottom: controls.tabBarClearance,
+    flex: 1,
+    borderRadius: radii.stage,
+    backgroundColor: colors.stage,
+    overflow: 'hidden',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
+  },
+  stageGlow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 180,
   },
   orbArea: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  controls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xl,
-  },
-  keyboardButton: {
-    position: 'absolute',
-    left: spacing.md,
-    padding: spacing.sm,
+  stageHint: {
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    color: 'rgba(244,241,255,0.66)',
   },
   talkButton: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: colors.accent,
+    marginTop: 22,
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: colors.violet,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.accent,
-    shadowOpacity: 0.45,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 10,
+    ...shadows.pill,
   },
-  talkButtonPressed: {
-    transform: [{ scale: 0.96 }],
+  pressed: {
+    transform: [{ scale: 0.97 }],
   },
-  statusSlot: {
-    position: 'absolute',
-    right: 0,
-    maxWidth: 150,
+  typeInstead: {
+    marginTop: spacing.sm,
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  typeInsteadLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    color: colors.stageTonalInk,
   },
 });

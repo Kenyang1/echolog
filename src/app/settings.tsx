@@ -5,13 +5,13 @@ import { Screen } from '@/components/ui/Screen';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { spacing, type } from '@/theme/tokens';
 
-// Phase 2: audio retention toggle, export JSON, delete account, legal.
+// Phase 2: theme + launch toggles, audio retention, export JSON, delete account.
 export default function SettingsScreen() {
   const auth = useAuth();
   return (
     <Screen>
       <View style={styles.header}>
-        <Text style={type.display}>settings</Text>
+        <Text style={type.display2}>settings</Text>
       </View>
       <Card style={styles.card}>
         <Text style={type.caption}>session</Text>

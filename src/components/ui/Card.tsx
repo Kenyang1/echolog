@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, radii, spacing } from '@/theme/tokens';
+import { colors, radii, shadows, spacing } from '@/theme/tokens';
 
 type Props = PropsWithChildren<{ style?: StyleProp<ViewStyle> }>;
 
@@ -11,10 +11,11 @@ export function Card({ children, style }: Props) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.surfaceBorder,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.lg,
+    backgroundColor: colors.card,
+    borderColor: colors.line,
+    borderWidth: 1,
+    borderRadius: radii.card,
     padding: spacing.md,
+    ...shadows.card,
   },
 });

@@ -1,14 +1,19 @@
 import 'react-native-get-random-values';
 import 'react-native-url-polyfill/auto';
 
+import { Caveat_600SemiBold } from '@expo-google-fonts/caveat';
 import {
   Inter_400Regular,
   Inter_500Medium,
   Inter_600SemiBold,
   Inter_700Bold,
-  useFonts,
 } from '@expo-google-fonts/inter';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import {
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { useFonts } from 'expo-font';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -19,15 +24,15 @@ import { colors } from '@/theme/tokens';
 SplashScreen.preventAutoHideAsync();
 
 const echoTheme = {
-  ...DarkTheme,
+  ...DefaultTheme,
   colors: {
-    ...DarkTheme.colors,
-    background: colors.bg,
-    card: colors.bgRaised,
-    text: colors.textPrimary,
-    primary: colors.accent,
-    border: colors.surfaceBorder,
-    notification: colors.accent,
+    ...DefaultTheme.colors,
+    background: colors.paper,
+    card: colors.card,
+    text: colors.ink,
+    primary: colors.violet,
+    border: colors.line,
+    notification: colors.violet,
   },
 };
 
@@ -37,6 +42,9 @@ export default function RootLayout() {
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+    Caveat_600SemiBold,
   });
 
   useEffect(() => {
@@ -48,11 +56,11 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={echoTheme}>
       <AuthProvider>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <Stack
           screenOptions={{
             headerShown: false,
-            contentStyle: { backgroundColor: colors.bg },
+            contentStyle: { backgroundColor: colors.paper },
           }}
         >
           <Stack.Screen name="(tabs)" />
