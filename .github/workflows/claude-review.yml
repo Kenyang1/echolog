@@ -1,0 +1,35 @@
+# Automatic Claude review when a PR opens.
+# Reviews once per PR to keep subscription usage low — add "synchronize"
+# to the types list to re-review on every push, and use "@claude" comments
+# (claude.yml) for follow-ups in the meantime.
+name: Claude PR Review
+
+on:
+  pull_request:
+    types: [opened]
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Claude review
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Review this pull request for bugs, edge cases, security issues, and
+            deviations from DESIGN.md (the design system) and SPEC.md (the product
+            spec). Post inline comments on specific lines for specific problems and
+            one short summary comment with your overall assessment. Be concise and
+            skip style nitpicks that a linter would catch.
+          claude_args: "--max-turns 12"
