@@ -6,8 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "echolog",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#0E1116",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FAF8F4",
     "ios": {
       "icon": "./assets/expo.icon"
     },
@@ -29,12 +29,18 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0E1116",
+          "backgroundColor": "#FAF8F4",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "EchoLog uses the microphone so you can speak your log. Audio is transcribed, then deleted."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

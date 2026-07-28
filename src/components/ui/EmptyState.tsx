@@ -22,17 +22,17 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl,
   },
   title: {
-    fontFamily: fonts.semibold,
+    fontFamily: fonts.displayBold,
     fontSize: 17,
-    color: colors.textPrimary,
+    color: colors.ink,
     textAlign: 'center',
   },
   hint: {
     fontFamily: fonts.regular,
     fontSize: 14,
     lineHeight: 21,
-    color: colors.textFaint,
+    color: colors.inkSoft,
     textAlign: 'center',
-    maxWidth: 260,
+    maxWidth: 280,
   },
 });

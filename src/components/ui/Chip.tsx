@@ -1,37 +1,39 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, fonts, radii, spacing } from '@/theme/tokens';
+import { colors, controls, fonts, radii, spacing } from '@/theme/tokens';
 
-type Props = { label: string; tone?: 'neutral' | 'accent' };
+type Props = { label: string; tone?: 'neutral' | 'tonal' };
 
 export function Chip({ label, tone = 'neutral' }: Props) {
-  const accent = tone === 'accent';
+  const tonal = tone === 'tonal';
   return (
-    <View style={[styles.chip, accent && styles.chipAccent]}>
-      <Text style={[styles.label, accent && styles.labelAccent]}>{label}</Text>
+    <View style={[styles.chip, tonal && styles.chipTonal]}>
+      <Text style={[styles.label, tonal && styles.labelTonal]}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   chip: {
-    backgroundColor: colors.surface,
-    borderColor: colors.surfaceBorder,
-    borderWidth: StyleSheet.hairlineWidth,
+    height: controls.chipHeight,
+    backgroundColor: colors.card,
+    borderColor: colors.line,
+    borderWidth: 1,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
     alignSelf: 'flex-start',
+    justifyContent: 'center',
   },
-  chipAccent: {
-    borderColor: colors.accent,
+  chipTonal: {
+    backgroundColor: colors.violetTint,
+    borderColor: colors.violetTint,
   },
   label: {
-    fontFamily: fonts.medium,
-    fontSize: 13,
-    color: colors.textSecondary,
+    fontFamily: fonts.semibold,
+    fontSize: 14,
+    color: colors.inkSoft,
   },
-  labelAccent: {
-    color: colors.accent,
+  labelTonal: {
+    color: colors.violet,
   },
 });

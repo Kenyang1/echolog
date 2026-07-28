@@ -17,7 +17,7 @@ export function Screen({ children, style }: Props) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.bg,
-    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.paper,
+    paddingHorizontal: spacing.gutter,
   },
 });

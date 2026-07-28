@@ -46,7 +46,7 @@ Voice-first habit, mood, and journal tracker. Speak → transcribe → understan
 ## Build log
 
 - **Day 1** ✅ scaffold, theme, tab shell, Supabase schema + anonymous auth
-- **Day 2** — voice recording with live amplitude (`expo-audio`)
+- **Day 2** ✅ voice recording with live amplitude (`expo-audio`), recording overlay, Echo ripples
 - **Day 3** — `transcribe` + `parse-entry` Edge Functions
 - **Day 4** — Review & Confirm screen (the core loop completes)
 - **Day 5** — Timeline + entry detail

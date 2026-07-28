@@ -69,9 +69,7 @@ Anti-persona (for now): quantified-self power users who want gram-level macro tr
 | 8 | Settings | `settings` | Audio retention toggle, export, delete account, legal |
 
 ### UX direction
-- **Mood:** calm, dark-first. Near-black blue-charcoal base (`#0E1116`-ish), one ambient accent gradient that subtly shifts with the day's mood (cool teal neutral → warm amber positive → muted violet low). Light theme in Phase 2.
-- **Type:** one variable sans (Inter or General Sans). Big, confident sizes on Talk screen; comfortable reading sizes in journal views. No ALL-CAPS labels.
-- **Surfaces:** soft glass cards (low-opacity fills, 1px hairline borders, large radii ~20px). Depth from subtle blur/glow around Echo, not drop shadows everywhere.
+Visual direction is owned by **[DESIGN.md](./DESIGN.md)** (the PDS) plus the locked mock in `design/mock/` and its tokens in `design/tokens/` — cream/lavender light-first chrome, a deep-violet "stage" panel where Echo glows, Plus Jakarta Sans display + Inter body, white cards with hairlines and one soft shadow, floating pill tab bar. Night "glass" theme is Phase 2. The behavioral rules below still apply:
 - **Motion:** everything spring-based (Reanimated). Echo is the only element allowed big motion; UI transitions stay quiet so Echo owns the stage.
 - **Haptics:** light tick on record start/stop, soft success on confirm. Never buzz for errors — show, don't punish.
 - **Tone of copy:** warm, brief, lowercase-friendly. "got it. saved to today." Never "Awesome job!!! 🎉". Never therapy-speak ("I hear that you're struggling").

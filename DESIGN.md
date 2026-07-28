@@ -96,3 +96,23 @@ Talk (home, Echo center-stage on the dark stage panel), Recording state, Review 
 ## When generating
 
 Follow the tokens above literally (hex values, radii, type). If a choice is ambiguous, prefer the calmer option. Mobile-first, iPhone-scale artboards, respecting safe areas and a bottom tab bar (talk / timeline / progress).
+
+---
+
+## v1.1 — locked from the design mock (2026-07-27)
+
+The reviewed mock lives at `design/mock/echolog-design.dc.html` (13 artboards); its token source is `design/tokens/*.css` (canonical for exact values — colors, typography, shape, spacing, motion).
+
+**Build in Phase 1:** artboards 01–06 (onboarding welcome, talk idle, talk recording, review & confirm, timeline, progress) + 07 talk-type as the Day-6 text fallback.
+**Deferred to Phase 2:** 08 profile, 09 settings (theme + launch toggles), 10–11 night "glass" theme, 12–13 log in / sign up (MVP ships anonymous auth; these are the account-linking screens).
+
+**Conflicts resolved (PDS/spec wins):**
+- The mock labels type-mode talk "launch default." EchoLog stays **voice-first on launch**; type mode is the fallback, and "open to talk on launch" becomes a Phase-2 settings toggle.
+- The mock's display font renders in system stand-ins (Avenir Next) per its no-external-assets constraint; production uses real Plus Jakarta Sans / Inter / Caveat.
+
+**Token additions from the mock (now canonical):** `violet-press` #5A4AE0 · `violet-tint` #E8E4FE (press #DCD5FD) · `stage-line` #332A57 · `stage-ink` #F4F1FF · `stage-ink-soft` #A79FC7 · tonal ink on stage #B3A7FF · echo-gradient mid stop #7B8FFC · `radius-field` 18, `radius-stage` 32, `radius-sm` 12 · Echo's construction = 3 hairline rings (teal 20% / violet 30% / violet 48%) around a radial two-hue core with a soft outer glow.
+
+**Composition patterns locked from the mock:**
+- **Floating pill tab bar:** white pill (h62, radius full, hairline + soft shadow) floating 20px from screen edges; active tab is a violet pill with icon + label, inactive tabs are icon-only.
+- **Mini-Echo header button:** a 44px white circular button with a small teal orb mark, top-right of the Talk screen — the profile/settings entry point.
+- The mic button (84px violet circle) and the "type instead" affordance live **inside** the stage panel, not below it.

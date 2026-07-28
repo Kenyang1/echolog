@@ -18,3 +18,10 @@ export function localDateString(d: Date = new Date()): string {
 export function friendlyDate(d: Date = new Date()): string {
   return d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 }
+
+/** e.g. "SUNDAY · JULY 26" — for the letterspaced eyebrow label. */
+export function eyebrowDate(d: Date = new Date()): string {
+  const weekday = d.toLocaleDateString('en-US', { weekday: 'long' });
+  const month = d.toLocaleDateString('en-US', { month: 'long' });
+  return `${weekday} · ${month} ${d.getDate()}`.toUpperCase();
+}

@@ -2,13 +2,13 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Screen } from '@/components/ui/Screen';
-import { spacing, type } from '@/theme/tokens';
+import { controls, spacing, type } from '@/theme/tokens';
 
 export default function TimelineScreen() {
   return (
-    <Screen>
+    <Screen style={styles.root}>
       <View style={styles.header}>
-        <Text style={type.display}>timeline</Text>
+        <Text style={type.display2}>timeline</Text>
       </View>
       <EmptyState
         title="no entries yet"
@@ -19,6 +19,9 @@ export default function TimelineScreen() {
 }
 
 const styles = StyleSheet.create({
+  root: {
+    paddingBottom: controls.tabBarClearance,
+  },
   header: {
     marginTop: spacing.md,
     marginBottom: spacing.md,
