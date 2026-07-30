@@ -2,7 +2,7 @@
 
 Voice-first habit, mood, and journal tracker. Speak → transcribe → understand → confirm → save. Full product spec and 3-week plan: [SPEC.md](./SPEC.md).
 
-**Stack:** Expo (SDK 57) · TypeScript · Expo Router · Supabase · Claude API
+**Stack:** Expo (SDK 54 — pinned to match the Expo Go app on our test devices) · TypeScript · Expo Router · Supabase · Claude API
 
 ## Setup
 
