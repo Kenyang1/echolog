@@ -2,13 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { EchoOrb } from '@/components/echo/EchoOrb';
 import { MiniEchoMark } from '@/components/echo/MiniEchoMark';
 import { Chip } from '@/components/ui/Chip';
 import { Screen } from '@/components/ui/Screen';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { todaySummaryChips, useEntries } from '@/features/entries/queries';
 import { parseTranscript, PipelineError, transcribeAudio } from '@/features/parsing/api';
 import { setPendingEntry } from '@/features/parsing/pendingEntry';
 import { RecordingOverlay } from '@/features/recording/RecordingOverlay';
@@ -22,6 +23,8 @@ function typeFallbackComingSoon() {
 
 export default function TalkScreen() {
   const auth = useAuth();
+  const { data: entries } = useEntries();
+  const todayChips = todaySummaryChips(entries);
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [processing, setProcessing] = useState(false);
 
@@ -92,15 +95,22 @@ export default function TalkScreen() {
       </View>
 
       <Text style={styles.loggedLabel}>logged today</Text>
-      <View style={styles.chipRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.chipScroll}
+        contentContainerStyle={styles.chipRow}
+      >
         {auth.status === 'unconfigured' ? (
           <Chip label="supabase not configured — see README" />
         ) : auth.status === 'error' ? (
           <Chip label="connection error" />
+        ) : todayChips.length > 0 ? (
+          todayChips.map((chip) => <Chip key={chip} label={chip} />)
         ) : (
           <Chip label="nothing yet — say something" />
         )}
-      </View>
+      </ScrollView>
 
       <View style={styles.stage}>
         <LinearGradient
@@ -172,8 +182,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.inkSoft,
   },
-  chipRow: {
+  chipScroll: {
     marginTop: 10,
+    flexGrow: 0,
+  },
+  chipRow: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
