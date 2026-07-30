@@ -1,114 +1,707 @@
-import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
+import { EchoOrb } from '@/components/echo/EchoOrb';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { clearPendingEntry, getPendingEntry } from '@/features/parsing/pendingEntry';
-import { colors, controls, fonts, radii, spacing, type } from '@/theme/tokens';
+import { ALL_CATEGORIES, CATEGORY_META } from '@/features/entries/categoryMeta';
+import { saveEntry } from '@/features/entries/saveEntry';
+import {
+  clearPendingEntry,
+  getPendingEntry,
+  setPendingEntry,
+  type PendingEntry,
+} from '@/features/parsing/pendingEntry';
+import type { ParsedLog } from '@/features/parsing/schema';
+import { colors, controls, fonts, moodRamp, radii, shadows, spacing } from '@/theme/tokens';
 
-// Day 3 dev view: proves speak → transcribe → parse end to end by showing the
-// raw pipeline output. Day 4 replaces this with the real Review & Confirm
-// screen (artboard 04: editable log cards, mood row, journal, save/discard).
+// Review & Confirm — artboard 04: Echo peeking over a paper sheet on the
+// dimmed stage; editable log cards, mood row, journal; save or discard.
+// The mandatory gate before anything is written (SPEC.md §3.3).
+
+const SAMPLE: PendingEntry = {
+  transcript:
+    'uh so I did like a 30 minute run this morning, drank maybe 4 glasses of water, actually 5, and honestly feeling kind of drained but proud of myself',
+  parsed: {
+    is_loggable: true,
+    sensitive: false,
+    logs: [
+      {
+        category: 'workout',
+        value: null,
+        unit: null,
+        duration_min: 30,
+        details: { activity: 'run' },
+        occurred_on: new Date().toISOString().slice(0, 10),
+        confidence: 0.95,
+      },
+      {
+        category: 'water',
+        value: 5,
+        unit: 'glasses',
+        duration_min: null,
+        details: {},
+        occurred_on: new Date().toISOString().slice(0, 10),
+        confidence: 0.9,
+      },
+    ],
+    mood_score: 3,
+    mood_labels: ['drained', 'proud'],
+    polished_text:
+      'Got a 30-minute run in this morning and kept up with water — five glasses. Feeling kind of drained, but honestly proud of myself.',
+    reflection: 'tired and still showed up — that counts.',
+  },
+  model: 'sample',
+  latencyMs: 0,
+  durationMs: 14000,
+  capturedAt: Date.now(),
+  source: 'voice',
+};
+
+function logSummary(log: ParsedLog): string {
+  const parts: string[] = [];
+  const activity = log.details?.activity;
+  if (typeof activity === 'string') parts.push(activity);
+  if (log.value !== null) parts.push(log.unit ? `${log.value} ${log.unit}` : String(log.value));
+  if (log.duration_min !== null) parts.push(`${log.duration_min} min`);
+  return parts.length > 0 ? parts.join(' · ') : 'logged';
+}
+
+function eyebrowTime(capturedAt: number): string {
+  const time = new Date(capturedAt)
+    .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    .toUpperCase();
+  return `TODAY · ${time}`;
+}
+
+type CardProps = {
+  log: ParsedLog;
+  editing: boolean;
+  onToggleEdit: () => void;
+  onChange: (log: ParsedLog) => void;
+  onRemove: () => void;
+};
+
+function LogCard({ log, editing, onToggleEdit, onChange, onRemove }: CardProps) {
+  const meta = CATEGORY_META[log.category];
+
+  const numeric = (text: string): number | null => {
+    const trimmed = text.trim();
+    if (trimmed === '') return null;
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  return (
+    <View style={styles.logCard}>
+      <View style={styles.logCardRow}>
+        <View style={styles.logIcon}>
+          <Ionicons name={meta.icon} size={18} color={colors.violet} />
+        </View>
+        <View style={styles.logCardBody}>
+          <Text style={styles.logCategory}>{meta.label}</Text>
+          <Text style={styles.logSummary}>{logSummary(log)}</Text>
+        </View>
+        <Pressable onPress={onToggleEdit} hitSlop={8} style={styles.editButton}>
+          <Text style={styles.editLabel}>{editing ? 'done' : 'edit'}</Text>
+        </Pressable>
+      </View>
+
+      {editing ? (
+        <View style={styles.editArea}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View style={styles.categoryRow}>
+              {ALL_CATEGORIES.map((category) => (
+                <Pressable
+                  key={category}
+                  onPress={() => onChange({ ...log, category })}
+                  style={[
+                    styles.categoryChip,
+                    category === log.category && styles.categoryChipActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.categoryChipLabel,
+                      category === log.category && styles.categoryChipLabelActive,
+                    ]}
+                  >
+                    {CATEGORY_META[category].label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </ScrollView>
+          <View style={styles.fieldRow}>
+            <View style={styles.field}>
+              <Text style={styles.fieldLabel}>amount</Text>
+              <TextInput
+                style={styles.fieldInput}
+                defaultValue={log.value === null ? '' : String(log.value)}
+                keyboardType="numeric"
+                placeholder="—"
+                placeholderTextColor={colors.inkSoft}
+                onChangeText={(t) => onChange({ ...log, value: numeric(t) })}
+              />
+            </View>
+            <View style={[styles.field, styles.fieldWide]}>
+              <Text style={styles.fieldLabel}>unit</Text>
+              <TextInput
+                style={styles.fieldInput}
+                defaultValue={log.unit ?? ''}
+                placeholder="—"
+                placeholderTextColor={colors.inkSoft}
+                autoCapitalize="none"
+                onChangeText={(t) => onChange({ ...log, unit: t.trim() === '' ? null : t.trim() })}
+              />
+            </View>
+            <View style={styles.field}>
+              <Text style={styles.fieldLabel}>minutes</Text>
+              <TextInput
+                style={styles.fieldInput}
+                defaultValue={log.duration_min === null ? '' : String(log.duration_min)}
+                keyboardType="numeric"
+                placeholder="—"
+                placeholderTextColor={colors.inkSoft}
+                onChangeText={(t) => onChange({ ...log, duration_min: numeric(t) })}
+              />
+            </View>
+          </View>
+          <Pressable onPress={onRemove} hitSlop={8} style={styles.removeButton}>
+            <Text style={styles.removeLabel}>remove this log</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export default function ReviewScreen() {
+  const { seed } = useLocalSearchParams<{ seed?: string }>();
+  if (__DEV__ && seed === '1' && !getPendingEntry()) {
+    setPendingEntry(SAMPLE);
+  }
   const pending = getPendingEntry();
+
+  const [logs, setLogs] = useState<ParsedLog[]>(pending?.parsed.logs ?? []);
+  const [moodScore, setMoodScore] = useState<number | null>(pending?.parsed.mood_score ?? null);
+  const [moodLabels, setMoodLabels] = useState<string[]>(pending?.parsed.mood_labels ?? []);
+  const [journal, setJournal] = useState(pending?.parsed.polished_text ?? '');
+  const [newLabel, setNewLabel] = useState('');
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [logForYesterday, setLogForYesterday] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const isLateNight = useMemo(
+    () => (pending ? new Date(pending.capturedAt).getHours() < 4 : false),
+    [pending]
+  );
 
   if (!pending) {
     return (
-      <View style={styles.root}>
-        <EmptyState
-          title="nothing to review"
-          hint="record something on the talk screen first."
-        />
+      <View style={styles.emptyRoot}>
+        <EmptyState title="nothing to review" hint="record something on the talk screen first." />
       </View>
     );
   }
 
-  const close = () => {
+  const discard = () => {
     clearPendingEntry();
     router.back();
   };
 
+  const addLabel = () => {
+    const label = newLabel.trim().toLowerCase();
+    if (label && moodLabels.length < 3 && !moodLabels.includes(label)) {
+      setMoodLabels([...moodLabels, label]);
+    }
+    setNewLabel('');
+  };
+
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await saveEntry({
+        transcript: pending.transcript,
+        polishedText: journal.trim() || pending.transcript,
+        moodScore,
+        moodLabels,
+        logs,
+        source: pending.source,
+        sensitive: pending.parsed.sensitive,
+        modelMeta: {
+          model: pending.model,
+          latency_ms: pending.latencyMs,
+          recording_ms: pending.durationMs,
+          reflection: pending.parsed.reflection,
+        },
+        capturedAt: pending.capturedAt,
+        logForYesterday,
+      });
+      clearPendingEntry();
+      router.back();
+      Alert.alert('got it', 'saved to today.');
+    } catch (e) {
+      Alert.alert("couldn't save", e instanceof Error ? e.message : 'try again?');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={type.eyebrow}>DAY 3 · PIPELINE OUTPUT</Text>
-        <Text style={[type.display2, styles.headline]}>here's what we heard</Text>
+      <LinearGradient
+        colors={['rgba(142,123,255,0.12)', 'rgba(142,123,255,0)']}
+        style={styles.stageGlow}
+      />
+      <View style={styles.orbSlot}>
+        <EchoOrb size={156} />
+      </View>
 
-        <Text style={styles.sectionLabel}>transcript</Text>
-        <View style={styles.block}>
-          <Text style={type.body}>{pending.transcript}</Text>
-        </View>
+      <View style={styles.sheet}>
+        <View style={styles.grabber} />
+        <KeyboardAvoidingView
+          style={styles.sheetFill}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <Text style={styles.eyebrow}>{eyebrowTime(pending.capturedAt)}</Text>
+            <Text style={styles.headline}>here's what we heard</Text>
 
-        <Text style={styles.sectionLabel}>
-          parsed · {pending.model} · {pending.latencyMs}ms
-        </Text>
-        <View style={styles.block}>
-          <Text style={styles.mono}>{JSON.stringify(pending.parsed, null, 2)}</Text>
-        </View>
+            {pending.parsed.sensitive ? (
+              <View style={styles.sensitiveBanner}>
+                <Text style={styles.sensitiveText}>
+                  sounds like a heavy moment. your words are saved for you only. if you need
+                  support right now — in the US, call or text 988.
+                </Text>
+              </View>
+            ) : null}
 
-        <Text style={styles.note}>
-          the real review screen — editable cards, mood, save — lands on day 4.
-        </Text>
+            {!pending.parsed.is_loggable && logs.length === 0 ? (
+              <Text style={styles.journalOnlyNote}>
+                didn't sound like a habit log — saving as a journal entry.
+              </Text>
+            ) : null}
 
-        <Pressable style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]} onPress={close}>
-          <Text style={styles.ctaLabel}>close</Text>
-        </Pressable>
-      </ScrollView>
+            <View style={styles.cards}>
+              {logs.map((log, i) => (
+                <LogCard
+                  key={i}
+                  log={log}
+                  editing={editingIndex === i}
+                  onToggleEdit={() => setEditingIndex(editingIndex === i ? null : i)}
+                  onChange={(next) => setLogs(logs.map((l, j) => (j === i ? next : l)))}
+                  onRemove={() => {
+                    setEditingIndex(null);
+                    setLogs(logs.filter((_, j) => j !== i));
+                  }}
+                />
+              ))}
+            </View>
+
+            <Text style={styles.sectionLabel}>mood</Text>
+            <View style={styles.moodRow}>
+              {moodRamp.map((color, i) => {
+                const score = i + 1;
+                const active = moodScore === score;
+                return (
+                  <Pressable
+                    key={score}
+                    onPress={() => setMoodScore(active ? null : score)}
+                    hitSlop={6}
+                    style={[
+                      styles.moodDot,
+                      { backgroundColor: color },
+                      active ? styles.moodDotActive : styles.moodDotInactive,
+                    ]}
+                  />
+                );
+              })}
+              <View style={styles.moodLabels}>
+                {moodLabels.map((label) => (
+                  <Pressable
+                    key={label}
+                    onPress={() => setMoodLabels(moodLabels.filter((l) => l !== label))}
+                    hitSlop={6}
+                  >
+                    <Text style={styles.moodLabel}>{label} ×</Text>
+                  </Pressable>
+                ))}
+                {moodLabels.length < 3 ? (
+                  <TextInput
+                    style={styles.moodInput}
+                    value={newLabel}
+                    onChangeText={setNewLabel}
+                    onSubmitEditing={addLabel}
+                    placeholder="+ word"
+                    placeholderTextColor={colors.inkSoft}
+                    autoCapitalize="none"
+                    returnKeyType="done"
+                  />
+                ) : null}
+              </View>
+            </View>
+
+            <TextInput
+              style={styles.journal}
+              value={journal}
+              onChangeText={setJournal}
+              multiline
+              scrollEnabled={false}
+              placeholder="your journal entry"
+              placeholderTextColor={colors.inkSoft}
+            />
+
+            {isLateNight ? (
+              <View style={styles.yesterdayRow}>
+                <Text style={styles.yesterdayLabel}>log this for yesterday?</Text>
+                <Switch
+                  value={logForYesterday}
+                  onValueChange={setLogForYesterday}
+                  trackColor={{ false: colors.line, true: colors.violet }}
+                  thumbColor={colors.card}
+                />
+              </View>
+            ) : null}
+          </ScrollView>
+
+          <View style={styles.footer}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.saveButton,
+                pressed && styles.saveButtonPressed,
+                saving && styles.saveButtonBusy,
+              ]}
+              onPress={save}
+              disabled={saving}
+            >
+              {saving ? (
+                <ActivityIndicator color={colors.stageInk} />
+              ) : (
+                <Text style={styles.saveLabel}>save to today</Text>
+              )}
+            </Pressable>
+            <Pressable onPress={discard} hitSlop={8} style={styles.discardButton} disabled={saving}>
+              <Text style={styles.discardLabel}>discard</Text>
+            </Pressable>
+          </View>
+        </KeyboardAvoidingView>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
+  emptyRoot: {
     flex: 1,
     backgroundColor: colors.paper,
   },
+  root: {
+    flex: 1,
+    backgroundColor: colors.stage,
+  },
+  stageGlow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 260,
+  },
+  orbSlot: {
+    position: 'absolute',
+    top: 24,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  sheet: {
+    flex: 1,
+    marginTop: 104,
+    backgroundColor: colors.paper,
+    borderTopLeftRadius: radii.sheet,
+    borderTopRightRadius: radii.sheet,
+    paddingTop: 10,
+    overflow: 'hidden',
+  },
+  sheetFill: {
+    flex: 1,
+  },
+  grabber: {
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(28,22,51,0.16)',
+    alignSelf: 'center',
+  },
   content: {
-    padding: spacing.gutter,
-    paddingBottom: spacing.xxl,
+    paddingHorizontal: spacing.gutter,
+    paddingTop: spacing.md + 4,
+    paddingBottom: spacing.md,
+  },
+  eyebrow: {
+    fontFamily: fonts.bold,
+    fontSize: 11,
+    letterSpacing: 1.32,
+    color: colors.inkSoft,
   },
   headline: {
     marginTop: 6,
-    marginBottom: spacing.lg,
-  },
-  sectionLabel: {
-    fontFamily: fonts.semibold,
-    fontSize: 13,
-    color: colors.inkSoft,
-    marginBottom: spacing.sm,
-  },
-  block: {
-    backgroundColor: colors.card,
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderRadius: radii.field,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  mono: {
-    fontFamily: 'monospace',
-    fontSize: 12,
-    lineHeight: 18,
+    fontFamily: fonts.display,
+    fontSize: 26,
+    letterSpacing: -0.5,
     color: colors.ink,
   },
-  note: {
+  sensitiveBanner: {
+    marginTop: spacing.md,
+    backgroundColor: colors.wash,
+    borderRadius: radii.field,
+    padding: spacing.md,
+  },
+  sensitiveText: {
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.inkSoft,
+  },
+  journalOnlyNote: {
+    marginTop: spacing.md,
     fontFamily: fonts.regular,
     fontSize: 13,
     color: colors.inkSoft,
-    marginBottom: spacing.lg,
   },
-  cta: {
+  cards: {
+    marginTop: spacing.md,
+    gap: 10,
+  },
+  logCard: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.field,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    ...shadows.card,
+  },
+  logCardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  logIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.wash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logCardBody: {
+    flex: 1,
+    minWidth: 0,
+  },
+  logCategory: {
+    fontFamily: fonts.semibold,
+    fontSize: 12,
+    color: colors.inkSoft,
+  },
+  logSummary: {
+    marginTop: 1,
+    fontFamily: fonts.semibold,
+    fontSize: 15,
+    color: colors.ink,
+  },
+  editButton: {
+    height: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  editLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    color: colors.violet,
+  },
+  editArea: {
+    marginTop: spacing.sm,
+    gap: spacing.sm,
+  },
+  categoryRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  categoryChip: {
+    height: 32,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.wash,
+    justifyContent: 'center',
+  },
+  categoryChipActive: {
+    backgroundColor: colors.violet,
+  },
+  categoryChipLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: 12,
+    color: colors.inkSoft,
+  },
+  categoryChipLabelActive: {
+    color: colors.card,
+  },
+  fieldRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  field: {
+    flex: 1,
+  },
+  fieldWide: {
+    flex: 1.4,
+  },
+  fieldLabel: {
+    fontFamily: fonts.medium,
+    fontSize: 11,
+    color: colors.inkSoft,
+    marginBottom: 4,
+  },
+  fieldInput: {
+    height: 40,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.sm,
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    color: colors.ink,
+    backgroundColor: colors.paper,
+  },
+  removeButton: {
+    alignSelf: 'flex-start',
+    height: 32,
+    justifyContent: 'center',
+  },
+  removeLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    color: colors.danger,
+  },
+  sectionLabel: {
+    marginTop: 18,
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    color: colors.inkSoft,
+  },
+  moodRow: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  moodDot: {
+    borderRadius: radii.pill,
+  },
+  moodDotActive: {
+    width: 30,
+    height: 30,
+  },
+  moodDotInactive: {
+    width: 26,
+    height: 26,
+    opacity: 0.25,
+  },
+  moodLabels: {
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  moodLabel: {
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    color: colors.inkSoft,
+  },
+  moodInput: {
+    minWidth: 64,
+    height: 32,
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    color: colors.ink,
+    padding: 0,
+  },
+  journal: {
+    marginTop: 18,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.field,
+    padding: spacing.md,
+    fontFamily: fonts.regular,
+    fontSize: 17,
+    lineHeight: 26,
+    color: colors.ink,
+    minHeight: 96,
+    textAlignVertical: 'top',
+  },
+  yesterdayRow: {
+    marginTop: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  yesterdayLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: 14,
+    color: colors.ink,
+  },
+  footer: {
+    paddingHorizontal: spacing.gutter,
+    paddingBottom: spacing.sm,
+  },
+  saveButton: {
     height: controls.primaryHeight,
     borderRadius: radii.pill,
     backgroundColor: colors.violet,
     alignItems: 'center',
     justifyContent: 'center',
+    ...shadows.pill,
   },
-  ctaPressed: {
+  saveButtonPressed: {
     backgroundColor: colors.violetPress,
   },
-  ctaLabel: {
+  saveButtonBusy: {
+    opacity: 0.7,
+  },
+  saveLabel: {
     fontFamily: fonts.displayBold,
     fontSize: 16,
     color: colors.stageInk,
+  },
+  discardButton: {
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  discardLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: 15,
+    color: colors.danger,
   },
 });
