@@ -9,6 +9,8 @@ import { MiniEchoMark } from '@/components/echo/MiniEchoMark';
 import { Chip } from '@/components/ui/Chip';
 import { Screen } from '@/components/ui/Screen';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { parseTranscript, PipelineError, transcribeAudio } from '@/features/parsing/api';
+import { setPendingEntry } from '@/features/parsing/pendingEntry';
 import { RecordingOverlay } from '@/features/recording/RecordingOverlay';
 import { useRecorder, type RecordingResult } from '@/features/recording/useRecorder';
 import { eyebrowDate } from '@/lib/dates';
@@ -21,17 +23,41 @@ function typeFallbackComingSoon() {
 export default function TalkScreen() {
   const auth = useAuth();
   const [overlayOpen, setOverlayOpen] = useState(false);
+  const [processing, setProcessing] = useState(false);
 
-  const handleFinish = useCallback((result: RecordingResult) => {
+  const handleFinish = useCallback(async (result: RecordingResult) => {
     setOverlayOpen(false);
     if (result.tooShort) {
       Alert.alert("didn't catch that", 'try again — even one sentence is plenty.');
       return;
     }
-    const secs = Math.round(result.durationMs / 1000);
-    // Day 3 sends result.uri through transcribe → parse-entry → review.
-    console.log('recording finished', result.uri);
-    Alert.alert('got it', `${secs}s recorded. transcription lands on day 3.`);
+    setProcessing(true);
+    try {
+      const transcript = await transcribeAudio(result.uri);
+      if (!transcript) {
+        Alert.alert("didn't catch that", 'the recording came back empty — try again?');
+        return;
+      }
+      const { parsed, model, latencyMs } = await parseTranscript(transcript);
+      setPendingEntry({
+        transcript,
+        parsed,
+        model,
+        latencyMs,
+        durationMs: result.durationMs,
+        capturedAt: Date.now(),
+        source: 'voice',
+      });
+      router.push('/review');
+    } catch (e) {
+      const step = e instanceof PipelineError ? e.step : 'transcribe';
+      Alert.alert(
+        step === 'transcribe' ? "couldn't hear that back" : "couldn't make sense of that",
+        e instanceof Error ? e.message : 'something went wrong — try again?'
+      );
+    } finally {
+      setProcessing(false);
+    }
   }, []);
 
   const recorder = useRecorder(handleFinish);
@@ -84,11 +110,17 @@ export default function TalkScreen() {
         <View style={styles.orbArea}>
           <EchoOrb size={128} />
         </View>
-        <Text style={styles.stageHint}>talk for fifteen seconds</Text>
+        <Text style={styles.stageHint}>
+          {processing ? 'thinking…' : 'talk for fifteen seconds'}
+        </Text>
         <Pressable
-          style={({ pressed }) => [styles.talkButton, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.talkButton,
+            pressed && styles.pressed,
+            processing && styles.talkButtonBusy,
+          ]}
           onPress={startRecording}
-          disabled={recorder.phase !== 'idle'}
+          disabled={recorder.phase !== 'idle' || processing}
         >
           <Ionicons name="mic" size={30} color={colors.stageInk} />
         </Pressable>
@@ -185,6 +217,9 @@ const styles = StyleSheet.create({
   },
   pressed: {
     transform: [{ scale: 0.97 }],
+  },
+  talkButtonBusy: {
+    opacity: 0.5,
   },
   typeInstead: {
     marginTop: spacing.sm,

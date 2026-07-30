@@ -24,7 +24,28 @@ Voice-first habit, mood, and journal tracker. Speak → transcribe → understan
 
    Fill in your project URL and anon key (Dashboard → Project Settings → API).
 
-4. **Run**
+4. **Deploy the AI Edge Functions** (needs the [Supabase CLI](https://supabase.com/docs/guides/cli) and two API keys: [Anthropic](https://console.anthropic.com) for parsing — a funded API key, subscriptions don't cover API calls — and [OpenAI](https://platform.openai.com) for speech-to-text):
+
+   ```sh
+   supabase login
+   ```
+
+   ```sh
+   supabase link --project-ref YOUR-PROJECT-REF
+   ```
+
+   ```sh
+   supabase secrets set ANTHROPIC_API_KEY=sk-ant-... OPENAI_API_KEY=sk-...
+   ```
+
+   ```sh
+   supabase functions deploy transcribe parse-entry
+   ```
+
+   Optional overrides: `PARSE_MODEL` (default `claude-haiku-4-5`), `STT_MODEL`
+   (default `gpt-4o-mini-transcribe`).
+
+5. **Run**
 
    ```sh
    npx expo start
@@ -32,7 +53,8 @@ Voice-first habit, mood, and journal tracker. Speak → transcribe → understan
 
    Scan the QR code with Expo Go (iOS/Android). The status chip on the Talk
    screen should read **connected** — that means an anonymous session exists
-   and the `profiles` row was written.
+   and the `profiles` row was written. Record a sentence and the review modal
+   shows the transcript + parsed JSON.
 
 ## Layout
 
@@ -47,7 +69,7 @@ Voice-first habit, mood, and journal tracker. Speak → transcribe → understan
 
 - **Day 1** ✅ scaffold, theme, tab shell, Supabase schema + anonymous auth
 - **Day 2** ✅ voice recording with live amplitude (`expo-audio`), recording overlay, Echo ripples
-- **Day 3** — `transcribe` + `parse-entry` Edge Functions
+- **Day 3** ✅ `transcribe` + `parse-entry` Edge Functions, speak → structured JSON in-app
 - **Day 4** — Review & Confirm screen (the core loop completes)
 - **Day 5** — Timeline + entry detail
 - **Day 6** — Echo v1 (Skia), haptics, text fallback

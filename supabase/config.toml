@@ -1,0 +1,8 @@
+# Minimal CLI config — enough for `supabase link` + `supabase functions deploy`.
+project_id = "echolog"
+
+[functions.transcribe]
+verify_jwt = true
+
+[functions.parse-entry]
+verify_jwt = true

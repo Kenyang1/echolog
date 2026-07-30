@@ -1,0 +1,28 @@
+import type { ParsedEntry } from '@/features/parsing/schema';
+
+// Hand-off between the Talk screen pipeline and the Review modal. Router
+// params can't carry this much data; a module-level slot is enough for a
+// queue that is deliberately 1-deep (SPEC.md edge case 17).
+export type PendingEntry = {
+  transcript: string;
+  parsed: ParsedEntry;
+  model: string;
+  latencyMs: number;
+  durationMs: number;
+  capturedAt: number;
+  source: 'voice' | 'text';
+};
+
+let pending: PendingEntry | null = null;
+
+export function setPendingEntry(entry: PendingEntry): void {
+  pending = entry;
+}
+
+export function getPendingEntry(): PendingEntry | null {
+  return pending;
+}
+
+export function clearPendingEntry(): void {
+  pending = null;
+}
