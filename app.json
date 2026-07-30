@@ -40,7 +40,9 @@
         {
           "microphonePermission": "EchoLog uses the microphone so you can speak your log. Audio is transcribed, then deleted."
         }
-      ]
+      ],
+      "expo-font",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,
