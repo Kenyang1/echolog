@@ -16,9 +16,12 @@ import {
   View,
 } from 'react-native';
 
+import { useQueryClient } from '@tanstack/react-query';
+
 import { EchoOrb } from '@/components/echo/EchoOrb';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ALL_CATEGORIES, CATEGORY_META } from '@/features/entries/categoryMeta';
+import { entriesKey } from '@/features/entries/queries';
 import { saveEntry } from '@/features/entries/saveEntry';
 import {
   clearPendingEntry,
@@ -205,6 +208,7 @@ export default function ReviewScreen() {
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [logForYesterday, setLogForYesterday] = useState(false);
   const [saving, setSaving] = useState(false);
+  const queryClient = useQueryClient();
 
   const isLateNight = useMemo(
     () => (pending ? new Date(pending.capturedAt).getHours() < 4 : false),
@@ -253,6 +257,7 @@ export default function ReviewScreen() {
         capturedAt: pending.capturedAt,
         logForYesterday,
       });
+      queryClient.invalidateQueries({ queryKey: entriesKey });
       clearPendingEntry();
       router.back();
       Alert.alert('got it', 'saved to today.');

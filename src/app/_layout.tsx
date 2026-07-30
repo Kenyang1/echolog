@@ -13,6 +13,7 @@ import {
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -23,6 +24,10 @@ import { AuthProvider } from '@/features/auth/AuthProvider';
 import { colors } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync();
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1 } },
+});
 
 const echoTheme = {
   ...DefaultTheme,
@@ -56,7 +61,8 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={echoTheme}>
-      <AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
         <StatusBar style="dark" />
         <Stack
           screenOptions={{
@@ -70,7 +76,8 @@ export default function RootLayout() {
           <Stack.Screen name="entry/[id]" />
           <Stack.Screen name="settings" />
         </Stack>
-      </AuthProvider>
+        </AuthProvider>
+      </QueryClientProvider>
     </ThemeProvider>
   );
 }
