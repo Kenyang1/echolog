@@ -66,13 +66,18 @@ export default function TalkScreen() {
   const recorder = useRecorder(handleFinish);
 
   const startRecording = useCallback(async () => {
-    const started = await recorder.start();
-    if (started) {
+    const outcome = await recorder.start();
+    if (outcome === 'ok') {
       setOverlayOpen(true);
-    } else if (recorder.permissionDenied) {
+    } else if (outcome === 'permission-denied') {
       Alert.alert(
         'microphone is off',
         'enable the mic in system settings, or type your log instead (coming day 6).'
+      );
+    } else {
+      Alert.alert(
+        "couldn't start recording",
+        recorder.startError ?? 'something went wrong — try again?'
       );
     }
   }, [recorder]);
@@ -104,7 +109,9 @@ export default function TalkScreen() {
         {auth.status === 'unconfigured' ? (
           <Chip label="supabase not configured — see README" />
         ) : auth.status === 'error' ? (
-          <Chip label="connection error" />
+          <Pressable onPress={() => Alert.alert('connection error', auth.message)}>
+            <Chip label="connection error — tap for details" />
+          </Pressable>
         ) : todayChips.length > 0 ? (
           todayChips.map((chip) => <Chip key={chip} label={chip} />)
         ) : (
