@@ -1,0 +1,94 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { useAuth } from '@/features/auth/AuthProvider';
+import { supabase } from '@/lib/supabase';
+import { localDateString } from '@/lib/dates';
+import type { Category, Entry, Log } from '@/types/db';
+
+export type EntryWithLogs = Entry & { logs: Log[] };
+
+export const entriesKey = ['entries'] as const;
+
+async function fetchEntries(): Promise<EntryWithLogs[]> {
+  const { data, error } = await supabase
+    .from('entries')
+    .select('*, logs(*)')
+    .order('local_date', { ascending: false })
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as EntryWithLogs[];
+}
+
+/** All entries with their logs, newest first. One cache for timeline, today
+ *  strip, and entry detail — invalidated after save/delete/edit. */
+export function useEntries() {
+  const auth = useAuth();
+  return useQuery({
+    queryKey: entriesKey,
+    queryFn: fetchEntries,
+    enabled: auth.status === 'ready',
+    staleTime: 30_000,
+  });
+}
+
+export function useEntry(id: string | undefined): EntryWithLogs | undefined {
+  const { data } = useEntries();
+  return data?.find((e) => e.id === id);
+}
+
+export function useDeleteEntry() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      // logs cascade via FK (0001_init.sql).
+      const { error } = await supabase.from('entries').delete().eq('id', id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: entriesKey }),
+  });
+}
+
+export function useUpdateJournal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, polishedText }: { id: string; polishedText: string }) => {
+      const { error } = await supabase
+        .from('entries')
+        .update({ polished_text: polishedText })
+        .eq('id', id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: entriesKey }),
+  });
+}
+
+const CHIP_ORDER: Category[] = ['workout', 'water', 'sleep', 'meditation', 'mood', 'journal', 'other'];
+
+/** "workout · 30 min", "water · 5 glasses" — the Talk screen today strip. */
+export function todaySummaryChips(entries: EntryWithLogs[] | undefined): string[] {
+  if (!entries) return [];
+  const today = localDateString();
+  const byCategory = new Map<Category, Log[]>();
+  for (const entry of entries) {
+    for (const log of entry.logs) {
+      if (log.occurred_on !== today) continue;
+      const list = byCategory.get(log.category) ?? [];
+      list.push(log);
+      byCategory.set(log.category, list);
+    }
+  }
+
+  const chips: string[] = [];
+  for (const category of CHIP_ORDER) {
+    const logs = byCategory.get(category);
+    if (!logs || logs.length === 0) continue;
+    const totalValue = logs.reduce((sum, l) => sum + (l.value ?? 0), 0);
+    const totalMin = logs.reduce((sum, l) => sum + (l.duration_min ?? 0), 0);
+    const unit = logs.find((l) => l.unit)?.unit;
+    if (totalValue > 0 && unit) chips.push(`${category} · ${totalValue} ${unit}`);
+    else if (totalValue > 0) chips.push(`${category} · ${totalValue}`);
+    else if (totalMin > 0) chips.push(`${category} · ${totalMin} min`);
+    else chips.push(`${category} ✓`);
+  }
+  return chips;
+}

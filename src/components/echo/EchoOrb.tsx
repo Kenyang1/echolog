@@ -7,6 +7,7 @@ import Animated, {
   useSharedValue,
   withDelay,
   withRepeat,
+  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -61,10 +62,14 @@ function Ripple({
   const style = useAnimatedStyle(() => ({
     transform: [
       {
-        scale: interpolate(progress.value, [0, 1], [0.85, 1.6 + levelSv.value * 0.7]),
+        scale: interpolate(progress.value, [0, 1], [0.85, 1.6 + levelSv.value * 1.1]),
       },
     ],
-    opacity: interpolate(progress.value, [0, 0.75, 1], [0.55, 0.2, 0]),
+    opacity: interpolate(
+      progress.value,
+      [0, 0.75, 1],
+      [0.4 + levelSv.value * 0.35, 0.2, 0]
+    ),
   }));
 
   return (
@@ -100,11 +105,13 @@ export function EchoOrb({ size = 128, listening = false, level = 0 }: Props) {
   }, [breathe]);
 
   useEffect(() => {
-    levelSv.value = withTiming(level, { duration: 120 });
+    // Spring toward the live mic level for organic overshoot-and-settle
+    // motion instead of a linear fade (PDS: Echo owns the big motion).
+    levelSv.value = withSpring(level, { damping: 12, stiffness: 220, mass: 0.6 });
   }, [level, levelSv]);
 
   const orbStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 + breathe.value * 0.04 + levelSv.value * 0.08 }],
+    transform: [{ scale: 1 + breathe.value * 0.04 + levelSv.value * 0.14 }],
   }));
 
   // The svg canvas covers the halo (inset -46% → 1.92× the ring diameter).
