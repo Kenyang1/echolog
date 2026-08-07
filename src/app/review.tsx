@@ -21,8 +21,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { EchoOrb } from '@/components/echo/EchoOrb';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ALL_CATEGORIES, CATEGORY_META } from '@/features/entries/categoryMeta';
+import { setSaveCelebration } from '@/features/entries/celebrate';
 import { entriesKey } from '@/features/entries/queries';
 import { saveEntry } from '@/features/entries/saveEntry';
+import { success } from '@/lib/haptics';
 import {
   clearPendingEntry,
   getPendingEntry,
@@ -259,8 +261,9 @@ export default function ReviewScreen() {
       });
       queryClient.invalidateQueries({ queryKey: entriesKey });
       clearPendingEntry();
+      success();
+      setSaveCelebration(moodScore);
       router.back();
-      Alert.alert('got it', 'saved to today.');
     } catch (e) {
       Alert.alert("couldn't save", e instanceof Error ? e.message : 'try again?');
     } finally {

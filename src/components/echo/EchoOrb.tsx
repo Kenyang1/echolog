@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   interpolate,
+  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -20,15 +22,22 @@ import { colors, durations } from '@/theme/tokens';
 //   halo  radial: violet 36% → teal 10% @52% → transparent @70% (42%/12% listening)
 //   rings 1.5px: teal 20% / violet 30% / violet 48% at insets 0 / 11% / 22%
 //   core  radial at 50%/42%: #8E7BFF to 38%, then → #5EEAD4
-// Idle breathes 1.0→1.04 over 4s. Listening adds three staggered ripple rings
-// (2.8s, scale 0.85→1.6+, opacity 0.55→0) whose reach grows with `level`.
+// States (SPEC.md §5): idle breathes 1.0→1.04 over 4s; listening adds three
+// staggered level-driven ripples; thinking shrinks slightly with a 1.5s
+// core shimmer; bloom fires one 800ms expanding ring — never on low mood.
 type Props = {
   size?: number;
   /** Recording state: stronger halo + emanating ripples. */
   listening?: boolean;
   /** Live mic level 0..1 — nudges orb scale and ripple reach. */
   level?: number;
+  /** Pipeline in flight: slight shrink + core shimmer. */
+  thinking?: boolean;
+  /** Increment to fire one save bloom (the caller skips this for mood ≤ 2). */
+  bloom?: number;
 };
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const RIPPLE_COLORS = [
   'rgba(142,123,255,0.55)',
@@ -91,9 +100,19 @@ function Ripple({
   );
 }
 
-export function EchoOrb({ size = 128, listening = false, level = 0 }: Props) {
+export function EchoOrb({
+  size = 128,
+  listening = false,
+  level = 0,
+  thinking = false,
+  bloom = 0,
+}: Props) {
   const breathe = useSharedValue(0);
   const levelSv = useSharedValue(0);
+  const thinkingSv = useSharedValue(0);
+  const shimmer = useSharedValue(0);
+  const bloomSv = useSharedValue(1);
+  const lastBloom = useRef(bloom);
   const uid = useRef(`e${Math.random().toString(36).slice(2, 8)}`).current;
 
   useEffect(() => {
@@ -110,8 +129,46 @@ export function EchoOrb({ size = 128, listening = false, level = 0 }: Props) {
     levelSv.value = withSpring(level, { damping: 12, stiffness: 220, mass: 0.6 });
   }, [level, levelSv]);
 
+  useEffect(() => {
+    thinkingSv.value = withTiming(thinking ? 1 : 0, { duration: durations.ui });
+    if (thinking) {
+      shimmer.value = withRepeat(
+        withTiming(1, { duration: 750, easing: Easing.inOut(Easing.sin) }),
+        -1,
+        true
+      );
+    } else {
+      cancelAnimation(shimmer);
+      shimmer.value = withTiming(0, { duration: durations.ui });
+    }
+  }, [thinking, thinkingSv, shimmer]);
+
+  useEffect(() => {
+    if (bloom !== lastBloom.current) {
+      lastBloom.current = bloom;
+      bloomSv.value = 0;
+      bloomSv.value = withTiming(1, {
+        duration: durations.echoBloom,
+        easing: Easing.out(Easing.quad),
+      });
+    }
+  }, [bloom, bloomSv]);
+
   const orbStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 + breathe.value * 0.04 + levelSv.value * 0.14 }],
+    transform: [
+      { scale: 1 + breathe.value * 0.04 + levelSv.value * 0.14 - thinkingSv.value * 0.05 },
+    ],
+  }));
+
+  // Mock echo-shimmer keyframes: inner glow oscillates opacity 0.5 ↔ 1.
+  const coreGlowProps = useAnimatedProps(() => ({
+    opacity: 1 - thinkingSv.value * 0.5 + shimmer.value * thinkingSv.value * 0.5,
+  }));
+
+  // Mock echo-bloom keyframes: scale 0.9 → 2.1, opacity 0.7 → 0, one shot.
+  const bloomStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: interpolate(bloomSv.value, [0, 1], [0.9, 2.1]) }],
+    opacity: bloomSv.value === 1 ? 0 : interpolate(bloomSv.value, [0, 1], [0.7, 0]),
   }));
 
   // The svg canvas covers the halo (inset -46% → 1.92× the ring diameter).
@@ -154,9 +211,28 @@ export function EchoOrb({ size = 128, listening = false, level = 0 }: Props) {
         <Circle cx={c} cy={c} r={ringR(0.11)} stroke="rgba(142,123,255,0.30)" strokeWidth={1.5} fill="none" />
         <Circle cx={c} cy={c} r={ringR(0.22)} stroke="rgba(142,123,255,0.48)" strokeWidth={1.5} fill="none" />
 
-        <Circle cx={c} cy={c} r={ringR(0.33) * 2.1} fill={`url(#${uid}-coreGlow)`} />
+        <AnimatedCircle
+          cx={c}
+          cy={c}
+          r={ringR(0.33) * 2.1}
+          fill={`url(#${uid}-coreGlow)`}
+          animatedProps={coreGlowProps}
+        />
         <Circle cx={c} cy={c} r={ringR(0.33)} fill={`url(#${uid}-core)`} />
       </Svg>
+
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.bloomRing,
+          {
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+          },
+          bloomStyle,
+        ]}
+      />
 
       {listening
         ? RIPPLE_COLORS.map((color, i) => (
@@ -171,5 +247,10 @@ const styles = StyleSheet.create({
   ripple: {
     position: 'absolute',
     borderWidth: 1.5,
+  },
+  bloomRing: {
+    position: 'absolute',
+    borderWidth: 2,
+    borderColor: colors.echo1,
   },
 });
