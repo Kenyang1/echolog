@@ -1,8 +1,11 @@
+import { FunctionsHttpError } from '@supabase/supabase-js';
 import { File } from 'expo-file-system';
 
 import { getDeviceTimezone } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 import {
+  journalOnlyEntry,
+  parseFallbackSchema,
   parseResponseSchema,
   transcribeResponseSchema,
   type ParsedEntry,
@@ -38,11 +41,14 @@ export async function transcribeAudio(uri: string): Promise<string> {
   return result.data.transcript;
 }
 
-/** Transcript → structured entry, via the parse-entry Edge Function. */
+/** Transcript → structured entry, via the parse-entry Edge Function.
+ *  On a server-side parse failure the words still come back as a
+ *  journal-only draft (`degraded: true`) — SPEC §3.3: never block a save. */
 export async function parseTranscript(transcript: string): Promise<{
   parsed: ParsedEntry;
   model: string;
   latencyMs: number;
+  degraded?: boolean;
 }> {
   const { data, error } = await supabase.functions.invoke('parse-entry', {
     body: {
@@ -51,7 +57,28 @@ export async function parseTranscript(transcript: string): Promise<{
       timezone: getDeviceTimezone(),
     },
   });
-  if (error) throw new PipelineError('parse', error.message);
+
+  if (error) {
+    // The 502 fallback body ({ok:false, fallback:{polished_text}}) is only
+    // reachable through the FunctionsHttpError response context.
+    if (error instanceof FunctionsHttpError) {
+      try {
+        const body = await error.context.json();
+        const fallback = parseFallbackSchema.safeParse(body);
+        if (fallback.success) {
+          return {
+            parsed: journalOnlyEntry(fallback.data.fallback.polished_text || transcript),
+            model: 'fallback',
+            latencyMs: 0,
+            degraded: true,
+          };
+        }
+      } catch {
+        // fall through to the thrown error below
+      }
+    }
+    throw new PipelineError('parse', error.message);
+  }
 
   const result = parseResponseSchema.safeParse(data);
   if (!result.success) {

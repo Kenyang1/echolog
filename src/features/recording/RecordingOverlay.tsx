@@ -4,7 +4,11 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EchoOrb } from '@/components/echo/EchoOrb';
+import { MAX_RECORDING_MS } from '@/features/recording/useRecorder';
 import { colors, fonts, spacing } from '@/theme/tokens';
+
+// SPEC edge case 3: soft 2-minute cap with a visible countdown near the end.
+const COUNTDOWN_THRESHOLD_MS = 20_000;
 
 // Artboard 03 — the stage takes over the whole screen while recording:
 // tabular timer up top, 232px orb with ripples, "listening…", and a glass
@@ -33,6 +37,7 @@ export function RecordingOverlay({
   onCancel,
   onTypeInstead,
 }: Props) {
+  const remainingMs = MAX_RECORDING_MS - durationMillis;
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={onCancel}>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -40,11 +45,17 @@ export function RecordingOverlay({
           colors={['rgba(142,123,255,0.14)', 'rgba(142,123,255,0)']}
           style={styles.topGlow}
         />
-        <Text style={styles.timer}>{formatTimer(durationMillis)}</Text>
+        <Text style={[styles.timer, remainingMs <= COUNTDOWN_THRESHOLD_MS && styles.timerEnding]}>
+          {formatTimer(durationMillis)}
+        </Text>
         <View style={styles.orbArea}>
           <EchoOrb size={232} listening level={level} />
         </View>
-        <Text style={styles.caption}>listening…</Text>
+        <Text style={styles.caption}>
+          {remainingMs <= COUNTDOWN_THRESHOLD_MS
+            ? `${Math.max(0, Math.ceil(remainingMs / 1000))}s left — wrapping up soon`
+            : 'listening…'}
+        </Text>
         <View style={styles.controls}>
           <Pressable style={styles.sideButton} onPress={onTypeInstead} hitSlop={8}>
             <Ionicons name="create-outline" size={20} color={colors.stageInkSoft} />
@@ -91,6 +102,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     color: colors.stageInk,
     fontVariant: ['tabular-nums'],
+  },
+  timerEnding: {
+    color: colors.mood4,
   },
   orbArea: {
     flex: 1,

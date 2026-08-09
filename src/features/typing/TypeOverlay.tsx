@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -19,17 +19,25 @@ import { colors, controls, fonts, radii, shadows, spacing } from '@/theme/tokens
 // SPEC.md principle 1). Same parse pipeline as voice, source 'text'.
 type Props = {
   visible: boolean;
+  /** Increment after a successful parse to clear the kept draft. */
+  clearSignal: number;
   onCancel: () => void;
   onSubmit: (text: string) => void;
 };
 
-export function TypeOverlay({ visible, onCancel, onSubmit }: Props) {
+export function TypeOverlay({ visible, clearSignal, onCancel, onSubmit }: Props) {
   const [text, setText] = useState('');
   const trimmed = text.trim();
 
+  // The draft survives submission — if the parse fails, the words are still
+  // here for retry (SPEC §7: never lose the user's words). The parent clears
+  // it only once the pipeline succeeds.
+  useEffect(() => {
+    setText('');
+  }, [clearSignal]);
+
   const submit = () => {
     if (!trimmed) return;
-    setText('');
     onSubmit(trimmed);
   };
 
@@ -45,10 +53,7 @@ export function TypeOverlay({ visible, onCancel, onSubmit }: Props) {
           colors={['rgba(142,123,255,0.14)', 'rgba(142,123,255,0)']}
           style={styles.topGlow}
         />
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <View style={styles.header}>
             <Text style={styles.headline}>what's on your mind?</Text>
             <Pressable onPress={cancel} hitSlop={12} style={styles.closeButton}>

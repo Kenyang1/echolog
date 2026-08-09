@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -16,7 +17,12 @@ import {
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Screen } from '@/components/ui/Screen';
 import { CATEGORY_META } from '@/features/entries/categoryMeta';
-import { useDeleteEntry, useEntry, useUpdateJournal } from '@/features/entries/queries';
+import {
+  useDeleteEntry,
+  useEntries,
+  useEntry,
+  useUpdateJournal,
+} from '@/features/entries/queries';
 import { colors, controls, fonts, moodRamp, radii, spacing, type } from '@/theme/tokens';
 import type { Log } from '@/types/db';
 
@@ -46,6 +52,7 @@ function logSummary(log: Log): string {
 
 export default function EntryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { isPending } = useEntries();
   const entry = useEntry(id);
   const updateJournal = useUpdateJournal();
   const deleteEntry = useDeleteEntry();
@@ -57,7 +64,13 @@ export default function EntryDetailScreen() {
   if (!entry) {
     return (
       <Screen>
-        <EmptyState title="entry not found" hint="it may have been deleted." />
+        {isPending ? (
+          <View style={styles.centerFill}>
+            <ActivityIndicator color={colors.violet} />
+          </View>
+        ) : (
+          <EmptyState title="entry not found" hint="it may have been deleted." />
+        )}
       </Screen>
     );
   }
@@ -89,10 +102,7 @@ export default function EntryDetailScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
           <View style={styles.topBar}>
             <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backButton}>
@@ -171,6 +181,11 @@ export default function EntryDetailScreen() {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+  },
+  centerFill: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   content: {
     paddingBottom: spacing.xxl,
