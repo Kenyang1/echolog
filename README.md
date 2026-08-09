@@ -72,5 +72,5 @@ Voice-first habit, mood, and journal tracker. Speak → transcribe → understan
 - **Day 3** ✅ `transcribe` + `parse-entry` Edge Functions, speak → structured JSON in-app
 - **Day 4** ✅ Review & Confirm screen — edit logs/mood/journal, save writes `entries`+`logs` (the core loop completes)
 - **Day 5** ✅ Timeline (day-grouped) + entry detail with edit/delete + live today strip
-- **Day 6** — Echo v1 (Skia), haptics, text fallback
-- **Day 7** — bug bash + demo
+- **Day 6** ✅ text fallback, Echo thinking/bloom states, haptics, save celebration
+- **Day 7** ✅ bug bash, real Progress (streak + habit grid), demo seed data, [DEMO.md](./DEMO.md)

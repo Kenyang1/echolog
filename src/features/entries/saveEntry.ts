@@ -45,7 +45,7 @@ export async function saveEntry(input: SaveEntryInput): Promise<string> {
       local_date: localDate,
       raw_transcript: input.transcript,
       polished_text: input.polishedText,
-      mood_score: input.moodScore,
+      mood_score: input.moodScore === null ? null : Math.round(input.moodScore),
       mood_labels: input.moodLabels,
       source: input.source,
       sensitive: input.sensitive,
@@ -62,15 +62,22 @@ export async function saveEntry(input: SaveEntryInput): Promise<string> {
       category: log.category,
       value: log.value,
       unit: log.unit,
-      duration_min: log.duration_min,
+      // integer column — round as the last line of defense
+      duration_min: log.duration_min === null ? null : Math.round(log.duration_min),
       details: log.details,
       occurred_on:
         input.logForYesterday && log.occurred_on === today ? localDate : log.occurred_on,
     }));
     const { error: logsError } = await supabase.from('logs').insert(rows);
     if (logsError) {
-      // Keep entry+logs atomic from the user's perspective.
-      await supabase.from('entries').delete().eq('id', entry.id);
+      // Best-effort compensation; true atomicity (a save_entry RPC in one
+      // transaction) is scheduled with Phase 2 reliability work.
+      const { error: cleanupError } = await supabase.from('entries').delete().eq('id', entry.id);
+      if (cleanupError) {
+        throw new Error(
+          'save may be incomplete — check your timeline before retrying'
+        );
+      }
       throw new Error(logsError.message);
     }
   }

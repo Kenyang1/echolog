@@ -34,14 +34,14 @@ const PARSE_TOOL = {
             category: { type: 'string', enum: CATEGORIES },
             value: { type: ['number', 'null'] },
             unit: { type: ['string', 'null'] },
-            duration_min: { type: ['number', 'null'] },
+            duration_min: { type: ['integer', 'null'] },
             details: { type: 'object' },
             occurred_on: { type: 'string', description: 'YYYY-MM-DD' },
             confidence: { type: 'number', minimum: 0, maximum: 1 },
           },
         },
       },
-      mood_score: { type: ['number', 'null'], minimum: 1, maximum: 5 },
+      mood_score: { type: ['integer', 'null'], minimum: 1, maximum: 5 },
       mood_labels: { type: 'array', items: { type: 'string' }, maxItems: 3 },
       polished_text: { type: 'string' },
       reflection: { type: 'string' },
@@ -186,6 +186,20 @@ ${transcript}`;
   return toolUse.input as ParsedEntry;
 }
 
+// Tool schemas aren't strictly enforced by the model — coerce the integer
+// columns (duration_min: integer, mood_score: smallint) defensively so a
+// fractional value can't kill the save downstream.
+function coerceIntegers(parsed: ParsedEntry): void {
+  for (const log of parsed.logs) {
+    if (log.duration_min !== null && typeof log.duration_min === 'number') {
+      log.duration_min = Math.round(log.duration_min);
+    }
+  }
+  if (parsed.mood_score !== null && typeof parsed.mood_score === 'number') {
+    parsed.mood_score = Math.min(5, Math.max(1, Math.round(parsed.mood_score)));
+  }
+}
+
 function validate(parsed: ParsedEntry): string | null {
   if (typeof parsed.is_loggable !== 'boolean') return 'is_loggable must be boolean';
   if (typeof parsed.polished_text !== 'string' || parsed.polished_text.length === 0) {
@@ -231,10 +245,12 @@ Deno.serve(async (req) => {
   const started = Date.now();
   try {
     let parsed = await callClaude(transcript, context);
+    coerceIntegers(parsed);
     let problem = validate(parsed);
     if (problem) {
       // One repair retry (SPEC.md edge case 9), then fall back to journal-only.
       parsed = await callClaude(transcript, context, problem);
+      coerceIntegers(parsed);
       problem = validate(parsed);
       if (problem) throw new Error(`invalid after repair: ${problem}`);
     }

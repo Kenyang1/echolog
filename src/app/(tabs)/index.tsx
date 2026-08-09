@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { EchoOrb } from '@/components/echo/EchoOrb';
@@ -9,83 +9,220 @@ import { MiniEchoMark } from '@/components/echo/MiniEchoMark';
 import { Chip } from '@/components/ui/Chip';
 import { Screen } from '@/components/ui/Screen';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { consumeSaveCelebration } from '@/features/entries/celebrate';
 import { todaySummaryChips, useEntries } from '@/features/entries/queries';
 import { parseTranscript, PipelineError, transcribeAudio } from '@/features/parsing/api';
 import { setPendingEntry } from '@/features/parsing/pendingEntry';
+import { journalOnlyEntry } from '@/features/parsing/schema';
 import { RecordingOverlay } from '@/features/recording/RecordingOverlay';
 import { useRecorder, type RecordingResult } from '@/features/recording/useRecorder';
+import { TypeOverlay } from '@/features/typing/TypeOverlay';
 import { eyebrowDate } from '@/lib/dates';
+import { tick } from '@/lib/haptics';
 import { colors, controls, fonts, radii, shadows, spacing, type } from '@/theme/tokens';
-
-function typeFallbackComingSoon() {
-  Alert.alert('typing lands on day 6', 'for now, echolog is voice-first.');
-}
 
 export default function TalkScreen() {
   const auth = useAuth();
   const { data: entries } = useEntries();
   const todayChips = todaySummaryChips(entries);
   const [overlayOpen, setOverlayOpen] = useState(false);
+  const [typeOpen, setTypeOpen] = useState(false);
+  const [typeClearSignal, setTypeClearSignal] = useState(0);
   const [processing, setProcessing] = useState(false);
+  const [bloomCount, setBloomCount] = useState(0);
+  const [justSaved, setJustSaved] = useState(false);
+  // Mirrors `processing` for callbacks with stale closures — the pipeline is
+  // deliberately a 1-deep queue (SPEC edge case 17).
+  const busyRef = useRef(false);
 
-  const handleFinish = useCallback(async (result: RecordingResult) => {
-    setOverlayOpen(false);
-    if (result.tooShort) {
-      Alert.alert("didn't catch that", 'try again — even one sentence is plenty.');
-      return;
-    }
-    setProcessing(true);
-    try {
-      const transcript = await transcribeAudio(result.uri);
-      if (!transcript) {
-        Alert.alert("didn't catch that", 'the recording came back empty — try again?');
-        return;
+  const setBusy = useCallback((value: boolean) => {
+    busyRef.current = value;
+    setProcessing(value);
+  }, []);
+
+  // Returning from a confirmed save: one bloom (skipped for mood ≤ 2 —
+  // Echo never celebrates a sad entry) and a quiet caption.
+  useFocusEffect(
+    useCallback(() => {
+      const celebration = consumeSaveCelebration();
+      if (!celebration) return;
+      setJustSaved(true);
+      if ((celebration.moodScore ?? 5) > 2) {
+        setBloomCount((n) => n + 1);
       }
+      const timer = setTimeout(() => setJustSaved(false), 2600);
+      return () => clearTimeout(timer);
+    }, [])
+  );
+
+  /** Parse + hand off to Review. Throws on failure so callers can offer
+   *  recovery — the transcript itself is never lost (SPEC §7). */
+  const parseAndReview = useCallback(
+    async (transcript: string, source: 'voice' | 'text', durationMs: number) => {
       const { parsed, model, latencyMs } = await parseTranscript(transcript);
       setPendingEntry({
         transcript,
         parsed,
         model,
         latencyMs,
-        durationMs: result.durationMs,
+        durationMs,
         capturedAt: Date.now(),
-        source: 'voice',
+        source,
       });
+      if (source === 'text') setTypeClearSignal((n) => n + 1);
       router.push('/review');
-    } catch (e) {
-      const step = e instanceof PipelineError ? e.step : 'transcribe';
-      Alert.alert(
-        step === 'transcribe' ? "couldn't hear that back" : "couldn't make sense of that",
-        e instanceof Error ? e.message : 'something went wrong — try again?'
-      );
-    } finally {
-      setProcessing(false);
-    }
-  }, []);
+    },
+    []
+  );
+
+  const offerParseRecovery = useCallback(
+    (transcript: string, source: 'voice' | 'text', durationMs: number, message: string) => {
+      Alert.alert("couldn't make sense of that", message, [
+        {
+          text: 'try again',
+          onPress: async () => {
+            if (busyRef.current) return;
+            setBusy(true);
+            try {
+              await parseAndReview(transcript, source, durationMs);
+            } catch (e) {
+              offerParseRecovery(
+                transcript,
+                source,
+                durationMs,
+                e instanceof Error ? e.message : 'still not working'
+              );
+            } finally {
+              setBusy(false);
+            }
+          },
+        },
+        {
+          text: 'save as journal',
+          onPress: () => {
+            setPendingEntry({
+              transcript,
+              parsed: journalOnlyEntry(transcript),
+              model: 'fallback',
+              latencyMs: 0,
+              durationMs,
+              capturedAt: Date.now(),
+              source,
+            });
+            if (source === 'text') setTypeClearSignal((n) => n + 1);
+            router.push('/review');
+          },
+        },
+        { text: 'discard', style: 'cancel' },
+      ]);
+    },
+    [parseAndReview, setBusy]
+  );
+
+  const runVoicePipeline = useCallback(
+    async (result: RecordingResult) => {
+      if (busyRef.current) return;
+      setBusy(true);
+      try {
+        const transcript = await transcribeAudio(result.uri);
+        if (!transcript) {
+          Alert.alert("didn't catch that", 'the recording came back empty — try again?');
+          return;
+        }
+        try {
+          await parseAndReview(transcript, 'voice', result.durationMs);
+        } catch (e) {
+          offerParseRecovery(
+            transcript,
+            'voice',
+            result.durationMs,
+            e instanceof Error ? e.message : 'something went wrong'
+          );
+        }
+      } catch (e) {
+        // Transcription failed — the audio file still exists, so retry works.
+        Alert.alert(
+          "couldn't hear that back",
+          e instanceof PipelineError ? e.message : 'something went wrong — try again?',
+          [
+            { text: 'try again', onPress: () => runVoicePipeline(result) },
+            { text: 'discard', style: 'cancel' },
+          ]
+        );
+      } finally {
+        setBusy(false);
+      }
+    },
+    [offerParseRecovery, parseAndReview, setBusy]
+  );
+
+  const handleFinish = useCallback(
+    (result: RecordingResult) => {
+      setOverlayOpen(false);
+      if (result.tooShort) {
+        Alert.alert("didn't catch that", 'try again — even one sentence is plenty.');
+        return;
+      }
+      runVoicePipeline(result);
+    },
+    [runVoicePipeline]
+  );
 
   const recorder = useRecorder(handleFinish);
 
   const startRecording = useCallback(async () => {
+    if (busyRef.current) return;
     const outcome = await recorder.start();
     if (outcome === 'ok') {
+      tick();
       setOverlayOpen(true);
     } else if (outcome === 'permission-denied') {
-      Alert.alert(
-        'microphone is off',
-        'enable the mic in system settings, or type your log instead (coming day 6).'
-      );
+      Alert.alert('microphone is off', 'enable the mic in system settings, or type instead.');
+      setTypeOpen(true);
     } else {
       Alert.alert(
         "couldn't start recording",
-        recorder.startError ?? 'something went wrong — try again?'
+        recorder.startError ?? 'something went wrong — try typing instead?'
       );
     }
+  }, [recorder]);
+
+  const stopRecording = useCallback(() => {
+    tick();
+    recorder.finish();
   }, [recorder]);
 
   const cancelRecording = useCallback(() => {
     setOverlayOpen(false);
     recorder.cancel();
   }, [recorder]);
+
+  const openTypeMode = useCallback(() => {
+    if (busyRef.current) return;
+    setTypeOpen(true);
+  }, []);
+
+  const handleTypeSubmit = useCallback(
+    async (text: string) => {
+      if (busyRef.current) return;
+      setTypeOpen(false);
+      setBusy(true);
+      try {
+        await parseAndReview(text, 'text', 0);
+      } catch (e) {
+        offerParseRecovery(text, 'text', 0, e instanceof Error ? e.message : 'something went wrong');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [offerParseRecovery, parseAndReview, setBusy]
+  );
+
+  const stageHint = processing
+    ? 'thinking…'
+    : justSaved
+      ? 'got it. saved to today.'
+      : 'talk for fifteen seconds';
 
   return (
     <Screen>
@@ -125,23 +262,26 @@ export default function TalkScreen() {
           style={styles.stageGlow}
         />
         <View style={styles.orbArea}>
-          <EchoOrb size={128} />
+          <EchoOrb size={128} thinking={processing} bloom={bloomCount} />
         </View>
-        <Text style={styles.stageHint}>
-          {processing ? 'thinking…' : 'talk for fifteen seconds'}
-        </Text>
+        <Text style={styles.stageHint}>{stageHint}</Text>
         <Pressable
           style={({ pressed }) => [
             styles.talkButton,
             pressed && styles.pressed,
-            processing && styles.talkButtonBusy,
+            processing && styles.dimmed,
           ]}
           onPress={startRecording}
           disabled={recorder.phase !== 'idle' || processing}
         >
           <Ionicons name="mic" size={30} color={colors.stageInk} />
         </Pressable>
-        <Pressable style={styles.typeInstead} onPress={typeFallbackComingSoon} hitSlop={8}>
+        <Pressable
+          style={[styles.typeInstead, processing && styles.dimmed]}
+          onPress={openTypeMode}
+          disabled={processing}
+          hitSlop={8}
+        >
           <Ionicons name="create-outline" size={16} color={colors.stageTonalInk} />
           <Text style={styles.typeInsteadLabel}>type instead</Text>
         </Pressable>
@@ -151,12 +291,19 @@ export default function TalkScreen() {
         visible={overlayOpen}
         durationMillis={recorder.durationMillis}
         level={recorder.level}
-        onStop={recorder.finish}
+        onStop={stopRecording}
         onCancel={cancelRecording}
         onTypeInstead={() => {
           cancelRecording();
-          typeFallbackComingSoon();
+          setTypeOpen(true);
         }}
+      />
+
+      <TypeOverlay
+        visible={typeOpen}
+        clearSignal={typeClearSignal}
+        onCancel={() => setTypeOpen(false)}
+        onSubmit={handleTypeSubmit}
       />
     </Screen>
   );
@@ -238,7 +385,7 @@ const styles = StyleSheet.create({
   pressed: {
     transform: [{ scale: 0.97 }],
   },
-  talkButtonBusy: {
+  dimmed: {
     opacity: 0.5,
   },
   typeInstead: {

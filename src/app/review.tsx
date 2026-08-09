@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -21,8 +21,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { EchoOrb } from '@/components/echo/EchoOrb';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ALL_CATEGORIES, CATEGORY_META } from '@/features/entries/categoryMeta';
+import { setSaveCelebration } from '@/features/entries/celebrate';
 import { entriesKey } from '@/features/entries/queries';
 import { saveEntry } from '@/features/entries/saveEntry';
+import { success } from '@/lib/haptics';
 import {
   clearPendingEntry,
   getPendingEntry,
@@ -180,7 +182,10 @@ function LogCard({ log, editing, onToggleEdit, onChange, onRemove }: CardProps) 
                 keyboardType="numeric"
                 placeholder="—"
                 placeholderTextColor={colors.inkSoft}
-                onChangeText={(t) => onChange({ ...log, duration_min: numeric(t) })}
+                onChangeText={(t) => {
+                  const n = numeric(t);
+                  onChange({ ...log, duration_min: n === null ? null : Math.round(n) });
+                }}
               />
             </View>
           </View>
@@ -209,6 +214,29 @@ export default function ReviewScreen() {
   const [logForYesterday, setLogForYesterday] = useState(false);
   const [saving, setSaving] = useState(false);
   const queryClient = useQueryClient();
+  const navigation = useNavigation();
+
+  // A swipe-down or hardware back must not silently discard the capture
+  // (SPEC §3.3 mandatory review gate). save() and discard() clear the
+  // pending entry first, so the guard lets deliberate exits through.
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove', (e) => {
+      if (!getPendingEntry()) return;
+      e.preventDefault();
+      Alert.alert('discard this entry?', 'nothing is saved yet.', [
+        { text: 'keep editing', style: 'cancel' },
+        {
+          text: 'discard',
+          style: 'destructive',
+          onPress: () => {
+            clearPendingEntry();
+            navigation.dispatch(e.data.action);
+          },
+        },
+      ]);
+    });
+    return unsubscribe;
+  }, [navigation]);
 
   const isLateNight = useMemo(
     () => (pending ? new Date(pending.capturedAt).getHours() < 4 : false),
@@ -259,8 +287,9 @@ export default function ReviewScreen() {
       });
       queryClient.invalidateQueries({ queryKey: entriesKey });
       clearPendingEntry();
+      success();
+      setSaveCelebration(moodScore);
       router.back();
-      Alert.alert('got it', 'saved to today.');
     } catch (e) {
       Alert.alert("couldn't save", e instanceof Error ? e.message : 'try again?');
     } finally {
@@ -280,10 +309,7 @@ export default function ReviewScreen() {
 
       <View style={styles.sheet}>
         <View style={styles.grabber} />
-        <KeyboardAvoidingView
-          style={styles.sheetFill}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
+        <KeyboardAvoidingView style={styles.sheetFill} behavior="padding">
           <ScrollView
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
