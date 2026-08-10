@@ -31,6 +31,7 @@ import {
   setPendingEntry,
   type PendingEntry,
 } from '@/features/parsing/pendingEntry';
+import { setRetryDraft } from '@/features/parsing/retryDraft';
 import type { ParsedLog } from '@/features/parsing/schema';
 import { colors, controls, fonts, moodRamp, radii, shadows, spacing } from '@/theme/tokens';
 
@@ -216,15 +217,26 @@ export default function ReviewScreen() {
   const queryClient = useQueryClient();
   const navigation = useNavigation();
 
-  // A swipe-down or hardware back must not silently discard the capture
-  // (SPEC §3.3 mandatory review gate). save() and discard() clear the
-  // pending entry first, so the guard lets deliberate exits through.
+  // Hardware back / programmatic back must not silently discard the capture
+  // (SPEC §3.3 mandatory review gate). The swipe gesture is disabled at the
+  // navigator level — iOS commits native modal dismissal before JS can veto,
+  // which desynced native/JS state. "start over" hands the transcript back to
+  // the Talk screen as a pre-filled draft so the words are never lost.
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e) => {
-      if (!getPendingEntry()) return;
+      const current = getPendingEntry();
+      if (!current) return;
       e.preventDefault();
-      Alert.alert('discard this entry?', 'nothing is saved yet.', [
+      Alert.alert('leave this entry?', 'nothing is saved yet.', [
         { text: 'keep editing', style: 'cancel' },
+        {
+          text: 'start over',
+          onPress: () => {
+            setRetryDraft(current.transcript);
+            clearPendingEntry();
+            navigation.dispatch(e.data.action);
+          },
+        },
         {
           text: 'discard',
           style: 'destructive',
@@ -251,8 +263,9 @@ export default function ReviewScreen() {
     );
   }
 
+  // Routes through the beforeRemove guard, which offers keep / start over /
+  // discard — a deliberate tap still gets one confirmation, same as back.
   const discard = () => {
-    clearPendingEntry();
     router.back();
   };
 

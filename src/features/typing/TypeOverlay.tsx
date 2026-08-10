@@ -21,11 +21,13 @@ type Props = {
   visible: boolean;
   /** Increment after a successful parse to clear the kept draft. */
   clearSignal: number;
+  /** "start over" from Review hands the transcript back as a draft. */
+  draft?: { text: string; signal: number } | null;
   onCancel: () => void;
   onSubmit: (text: string) => void;
 };
 
-export function TypeOverlay({ visible, clearSignal, onCancel, onSubmit }: Props) {
+export function TypeOverlay({ visible, clearSignal, draft, onCancel, onSubmit }: Props) {
   const [text, setText] = useState('');
   const trimmed = text.trim();
 
@@ -35,6 +37,10 @@ export function TypeOverlay({ visible, clearSignal, onCancel, onSubmit }: Props)
   useEffect(() => {
     setText('');
   }, [clearSignal]);
+
+  useEffect(() => {
+    if (draft) setText(draft.text);
+  }, [draft]);
 
   const submit = () => {
     if (!trimmed) return;

@@ -62,6 +62,12 @@ export function useUpdateJournal() {
   });
 }
 
+/** Entries dated today — journal-only entries count here even with no logs. */
+export function todayEntryCount(entries: EntryWithLogs[] | undefined): number {
+  const today = localDateString();
+  return (entries ?? []).filter((e) => e.local_date === today).length;
+}
+
 const CHIP_ORDER: Category[] = ['workout', 'water', 'sleep', 'meditation', 'mood', 'journal', 'other'];
 
 /** "workout · 30 min", "water · 5 glasses" — the Talk screen today strip. */

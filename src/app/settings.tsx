@@ -1,4 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -31,6 +33,10 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
+      <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backButton}>
+        <Ionicons name="chevron-back" size={22} color={colors.ink} />
+        <Text style={styles.backLabel}>back</Text>
+      </Pressable>
       <View style={styles.header}>
         <Text style={type.display2}>settings</Text>
       </View>
@@ -67,8 +73,20 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  backButton: {
+    marginTop: spacing.sm,
+    marginLeft: -6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+  },
+  backLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: 15,
+    color: colors.ink,
+  },
   header: {
-    marginTop: spacing.md,
+    marginTop: spacing.xs,
     marginBottom: spacing.md,
   },
   card: {
