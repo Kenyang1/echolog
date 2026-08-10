@@ -72,7 +72,14 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="(onboarding)" />
-          <Stack.Screen name="review" options={{ presentation: 'modal' }} />
+          {/* gestureEnabled false: iOS dismisses native modals before JS can
+              veto, which both bypassed the discard guard and desynced native/JS
+              state ("screen removed natively"). Exits go through the sheet's
+              own controls instead. */}
+          <Stack.Screen
+            name="review"
+            options={{ presentation: 'modal', gestureEnabled: false }}
+          />
           <Stack.Screen name="entry/[id]" />
           <Stack.Screen name="settings" />
         </Stack>

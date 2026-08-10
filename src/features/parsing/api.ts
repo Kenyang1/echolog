@@ -32,7 +32,22 @@ export async function transcribeAudio(uri: string): Promise<string> {
   const { data, error } = await supabase.functions.invoke('transcribe', {
     body: { audioBase64, mimeType: 'audio/m4a', filename: 'recording.m4a' },
   });
-  if (error) throw new PipelineError('transcribe', error.message);
+  if (error) {
+    // Surface the server's own error text ("OPENAI_API_KEY not configured",
+    // "transcription failed (401)") instead of the generic non-2xx message.
+    if (error instanceof FunctionsHttpError) {
+      try {
+        const body = await error.context.json();
+        if (typeof body?.error === 'string' && body.error) {
+          throw new PipelineError('transcribe', body.error);
+        }
+      } catch (e) {
+        if (e instanceof PipelineError) throw e;
+        // unreadable body — fall through to the generic message
+      }
+    }
+    throw new PipelineError('transcribe', error.message);
+  }
 
   const result = transcribeResponseSchema.safeParse(data);
   if (!result.success) {

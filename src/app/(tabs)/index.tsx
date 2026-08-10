@@ -10,9 +10,10 @@ import { Chip } from '@/components/ui/Chip';
 import { Screen } from '@/components/ui/Screen';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { consumeSaveCelebration } from '@/features/entries/celebrate';
-import { todaySummaryChips, useEntries } from '@/features/entries/queries';
+import { todayEntryCount, todaySummaryChips, useEntries } from '@/features/entries/queries';
 import { parseTranscript, PipelineError, transcribeAudio } from '@/features/parsing/api';
 import { setPendingEntry } from '@/features/parsing/pendingEntry';
+import { consumeRetryDraft } from '@/features/parsing/retryDraft';
 import { journalOnlyEntry } from '@/features/parsing/schema';
 import { RecordingOverlay } from '@/features/recording/RecordingOverlay';
 import { useRecorder, type RecordingResult } from '@/features/recording/useRecorder';
@@ -25,9 +26,11 @@ export default function TalkScreen() {
   const auth = useAuth();
   const { data: entries } = useEntries();
   const todayChips = todaySummaryChips(entries);
+  const todayNotes = todayEntryCount(entries);
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
   const [typeClearSignal, setTypeClearSignal] = useState(0);
+  const [typeDraft, setTypeDraft] = useState<{ text: string; signal: number } | null>(null);
   const [processing, setProcessing] = useState(false);
   const [bloomCount, setBloomCount] = useState(0);
   const [justSaved, setJustSaved] = useState(false);
@@ -39,6 +42,17 @@ export default function TalkScreen() {
     busyRef.current = value;
     setProcessing(value);
   }, []);
+
+  // "start over" from the Review screen: reopen capture with the words
+  // pre-filled — the user re-shapes or re-records, never re-remembers.
+  useFocusEffect(
+    useCallback(() => {
+      const draft = consumeRetryDraft();
+      if (draft === null) return;
+      setTypeDraft((prev) => ({ text: draft, signal: (prev?.signal ?? 0) + 1 }));
+      setTypeOpen(true);
+    }, [])
+  );
 
   // Returning from a confirmed save: one bloom (skipped for mood ≤ 2 —
   // Echo never celebrates a sad entry) and a quiet caption.
@@ -251,6 +265,8 @@ export default function TalkScreen() {
           </Pressable>
         ) : todayChips.length > 0 ? (
           todayChips.map((chip) => <Chip key={chip} label={chip} />)
+        ) : todayNotes > 0 ? (
+          <Chip label={`${todayNotes} ${todayNotes === 1 ? 'note' : 'notes'} today`} />
         ) : (
           <Chip label="nothing yet — say something" />
         )}
@@ -301,6 +317,7 @@ export default function TalkScreen() {
 
       <TypeOverlay
         visible={typeOpen}
+        draft={typeDraft}
         clearSignal={typeClearSignal}
         onCancel={() => setTypeOpen(false)}
         onSubmit={handleTypeSubmit}
