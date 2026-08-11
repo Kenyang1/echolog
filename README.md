@@ -62,6 +62,7 @@ Voice-first habit, mood, and journal tracker. Speak → transcribe → understan
 - `src/components/echo/` — the Echo orb (mascot)
 - `src/features/` — auth, recording, parsing, entries, progress
 - `src/lib/` — supabase client, dates, secure storage
+- `src/locales/en.json` — English UI copy and native permission text; interpolated with `t()` from `src/locales/i18n.ts`
 - `src/theme/` — design tokens
 - `supabase/` — SQL migrations + (soon) Edge Functions
 

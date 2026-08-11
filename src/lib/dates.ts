@@ -1,3 +1,5 @@
+import { languageTag, t } from '@/locales/i18n';
+
 export function getDeviceTimezone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
@@ -16,12 +18,16 @@ export function localDateString(d: Date = new Date()): string {
 
 /** e.g. "Saturday, July 26" */
 export function friendlyDate(d: Date = new Date()): string {
-  return d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  return d.toLocaleDateString(languageTag, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
 }
 
 /** e.g. "SUNDAY · JULY 26" — for the letterspaced eyebrow label. */
 export function eyebrowDate(d: Date = new Date()): string {
-  const weekday = d.toLocaleDateString('en-US', { weekday: 'long' });
-  const month = d.toLocaleDateString('en-US', { month: 'long' });
-  return `${weekday} · ${month} ${d.getDate()}`.toUpperCase();
+  const weekday = d.toLocaleDateString(languageTag, { weekday: 'long' });
+  const month = d.toLocaleDateString(languageTag, { month: 'long' });
+  return t('formats.sectionDate', { weekday, month, day: d.getDate() }).toUpperCase();
 }

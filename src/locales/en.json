@@ -1,0 +1,282 @@
+{
+  "meta": {
+    "languageTag": "en-US"
+  },
+  "app": {
+    "name": "echolog"
+  },
+  "native": {
+    "microphonePermission": "EchoLog uses the microphone so you can speak your log. Audio is transcribed, then deleted."
+  },
+  "common": {
+    "back": "back",
+    "delete": "delete",
+    "discard": "discard",
+    "done": "done",
+    "edit": "edit",
+    "logged": "logged",
+    "tryAgain": "try again",
+    "tryAgainQuestion": "try again?",
+    "stillNotWorking": "still not working",
+    "somethingWentWrong": "something went wrong",
+    "somethingWentWrongTryAgain": "something went wrong — try again?",
+    "dashPlaceholder": "—"
+  },
+  "errors": {
+    "supabaseNotConfigured": "supabase is not configured — see README setup",
+    "noSession": "no session — check your connection and try again",
+    "noSessionDev": "no session — connect supabase first",
+    "authNoSession": "Supabase returned no session",
+    "incompleteSave": "save may be incomplete — check your timeline before retrying",
+    "recordingRead": "could not read the recording",
+    "unexpectedTranscribeResponse": "unexpected transcribe response",
+    "unexpectedParseResponse": "unexpected parse response"
+  },
+  "formats": {
+    "listSeparator": " · ",
+    "dateTime": "{{date}} · {{time}}",
+    "sectionDate": "{{weekday}} · {{month}} {{day}}",
+    "todayTime": "TODAY · {{time}}",
+    "valueWithUnit": "{{value}} {{unit}}",
+    "minutes": "{{minutes}} min",
+    "namedValueWithUnit": "{{name}} · {{value}} {{unit}}",
+    "namedValue": "{{name}} · {{value}}",
+    "namedMinutes": "{{name}} · {{minutes}} min",
+    "namedComplete": "{{name}} ✓",
+    "removableLabel": "{{label}} ×"
+  },
+  "dates": {
+    "today": "TODAY",
+    "yesterday": "YESTERDAY"
+  },
+  "categories": {
+    "workout": "workout",
+    "water": "water",
+    "sleep": "sleep",
+    "mood": "mood",
+    "meditation": "meditation",
+    "journal": "journal",
+    "other": "other"
+  },
+  "onboarding": {
+    "headline": "say it. it's saved.",
+    "description": "fifteen seconds of talking becomes your journal — habits, mood and all.",
+    "getStarted": "get started"
+  },
+  "tabs": {
+    "talk": "talk",
+    "timeline": "timeline",
+    "progress": "progress"
+  },
+  "talk": {
+    "title": "today",
+    "loggedToday": "logged today",
+    "typeInstead": "type instead",
+    "stage": {
+      "thinking": "thinking…",
+      "saved": "got it. saved to today.",
+      "ready": "talk for fifteen seconds"
+    },
+    "summary": {
+      "supabaseNotConfigured": "supabase not configured — see README",
+      "connectionErrorTitle": "connection error",
+      "connectionErrorChip": "connection error — tap for details",
+      "oneNote": "{{count}} note today",
+      "manyNotes": "{{count}} notes today",
+      "empty": "nothing yet — say something"
+    },
+    "accountNudge": {
+      "title": "keep your entries safe",
+      "message": "your words live only on this phone right now. a free account keeps them yours if anything happens to it.",
+      "notNow": "not now",
+      "createAccount": "create account"
+    },
+    "parseRecovery": {
+      "title": "couldn't make sense of that",
+      "saveAsJournal": "save as journal"
+    },
+    "emptyRecording": {
+      "title": "didn't catch that",
+      "message": "the recording came back empty — try again?",
+      "tooShort": "try again — even one sentence is plenty."
+    },
+    "transcriptionError": {
+      "title": "couldn't hear that back"
+    },
+    "microphoneOff": {
+      "title": "microphone is off",
+      "message": "enable the mic in system settings, or type instead."
+    },
+    "recordingStartError": {
+      "title": "couldn't start recording",
+      "fallback": "something went wrong — try typing instead?"
+    }
+  },
+  "recording": {
+    "listening": "listening…",
+    "secondsLeft": "{{seconds}}s left — wrapping up soon"
+  },
+  "typing": {
+    "headline": "what's on your mind?",
+    "placeholder": "type it like you'd say it — habits, mood, whatever's there",
+    "submit": "use this"
+  },
+  "timeline": {
+    "title": "timeline",
+    "notConnected": {
+      "title": "not connected yet",
+      "hint": "finish the supabase setup in the README, then your entries appear here."
+    },
+    "loadError": {
+      "title": "couldn't load your entries",
+      "hint": "pull to retry, or check your connection."
+    },
+    "empty": {
+      "title": "no entries yet",
+      "hint": "your story starts the first time you talk. entries land here, newest first."
+    }
+  },
+  "progress": {
+    "title": "progress",
+    "notConnected": {
+      "title": "not connected yet",
+      "hint": "finish the supabase setup in the README, then your progress lives here."
+    },
+    "oneDay": "day of showing up",
+    "manyDays": "days of showing up",
+    "startHint": "log anything today to start",
+    "buildingHint": "quietly building",
+    "thisWeek": "this week",
+    "byHabit": "by habit"
+  },
+  "auth": {
+    "converted": {
+      "title": "you're in",
+      "message": "your entries are tied to your account now."
+    },
+    "accountExists": "this email already has an account — log in instead?",
+    "localEntriesWarning": {
+      "title": "about this phone's notes",
+      "oneEntry": "the {{count}} entry logged on this phone before signing in will stay behind. your account's own entries load instead.",
+      "manyEntries": "the {{count}} entries logged on this phone before signing in will stay behind. your account's own entries load instead.",
+      "goBack": "go back",
+      "logInAnyway": "log in anyway"
+    },
+    "comingSoon": {
+      "title": "coming on day 9",
+      "message": "google and apple sign-in land next. email works today."
+    },
+    "inbox": {
+      "title": "check your inbox",
+      "message": "tap the link we sent to {{email}} to finish. your entries stay safe on this phone either way.",
+      "done": "done"
+    },
+    "signup": {
+      "headline": "create your account",
+      "subtitle": "fifteen seconds a day — that's it",
+      "submit": "create account",
+      "switchPrompt": "already have an account? ",
+      "switchAction": "log in"
+    },
+    "login": {
+      "headline": "welcome back",
+      "subtitle": "pick up where you left off",
+      "submit": "log in",
+      "switchPrompt": "don't have an account? ",
+      "switchAction": "sign up"
+    },
+    "fields": {
+      "email": "email",
+      "emailPlaceholder": "your email",
+      "password": "password",
+      "passwordPlaceholder": "at least 8 characters",
+      "confirmPassword": "confirm password",
+      "confirmPasswordPlaceholder": "once more",
+      "passwordMismatch": "these don't match yet"
+    },
+    "divider": "or",
+    "providers": {
+      "google": "google",
+      "apple": "apple"
+    }
+  },
+  "review": {
+    "headline": "here's what we heard",
+    "edit": "edit",
+    "done": "done",
+    "fields": {
+      "amount": "amount",
+      "unit": "unit",
+      "minutes": "minutes"
+    },
+    "removeLog": "remove this log",
+    "leave": {
+      "title": "leave this entry?",
+      "message": "nothing is saved yet.",
+      "keepEditing": "keep editing",
+      "startOver": "start over",
+      "discard": "discard"
+    },
+    "empty": {
+      "title": "nothing to review",
+      "hint": "record something on the talk screen first."
+    },
+    "saveErrorTitle": "couldn't save",
+    "sensitiveMessage": "sounds like a heavy moment. your words are saved for you only. if you need support right now — in the US, call or text 988.",
+    "journalOnlyMessage": "didn't sound like a habit log — saving as a journal entry.",
+    "mood": "mood",
+    "moodWordPlaceholder": "+ word",
+    "journalPlaceholder": "your journal entry",
+    "logYesterday": "log this for yesterday?",
+    "saveToday": "save to today",
+    "discard": "discard"
+  },
+  "entry": {
+    "notFound": {
+      "title": "entry not found",
+      "hint": "it may have been deleted."
+    },
+    "delete": {
+      "title": "delete this entry?",
+      "message": "its logs go with it. this cannot be undone.",
+      "keep": "keep it",
+      "confirm": "delete",
+      "errorTitle": "couldn't delete"
+    },
+    "saveErrorTitle": "couldn't save",
+    "journalPlaceholder": "write something…",
+    "saving": "saving…",
+    "saveChanges": "save changes",
+    "logged": "logged"
+  },
+  "settings": {
+    "back": "back",
+    "title": "settings",
+    "account": "account",
+    "status": {
+      "loading": "connecting…",
+      "unconfigured": "not configured",
+      "error": "connection error"
+    },
+    "anonymousMessage": "anonymous — your entries live only on this phone",
+    "createAccount": "create account — keep them safe",
+    "loginPrompt": "already have an account? log in",
+    "signOut": "sign out",
+    "signOutConfirm": {
+      "title": "sign out?",
+      "message": "your entries stay with your account. this phone starts fresh.",
+      "stay": "stay",
+      "confirm": "sign out",
+      "errorTitle": "couldn't sign out"
+    },
+    "action": {
+      "successTitle": "done",
+      "errorTitle": "couldn't do that"
+    },
+    "devTools": "dev tools",
+    "seedDemoData": "seed demo data",
+    "seedSuccess": "seeded 5 demo entries over 4 days",
+    "clearDemoData": "clear seeded data",
+    "clearSuccess": "seeded entries removed"
+  }
+}

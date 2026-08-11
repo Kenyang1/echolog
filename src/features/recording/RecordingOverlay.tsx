@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EchoOrb } from '@/components/echo/EchoOrb';
 import { MAX_RECORDING_MS } from '@/features/recording/useRecorder';
+import { t } from '@/locales/i18n';
 import { colors, fonts, spacing } from '@/theme/tokens';
 
 // SPEC edge case 3: soft 2-minute cap with a visible countdown near the end.
@@ -53,8 +54,10 @@ export function RecordingOverlay({
         </View>
         <Text style={styles.caption}>
           {remainingMs <= COUNTDOWN_THRESHOLD_MS
-            ? `${Math.max(0, Math.ceil(remainingMs / 1000))}s left — wrapping up soon`
-            : 'listening…'}
+            ? t('recording.secondsLeft', {
+                seconds: Math.max(0, Math.ceil(remainingMs / 1000)),
+              })
+            : t('recording.listening')}
         </Text>
         <View style={styles.controls}>
           <Pressable style={styles.sideButton} onPress={onTypeInstead} hitSlop={8}>

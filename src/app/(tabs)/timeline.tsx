@@ -17,30 +17,39 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { CATEGORY_META } from '@/features/entries/categoryMeta';
 import { useEntries, type EntryWithLogs } from '@/features/entries/queries';
 import { localDateString } from '@/lib/dates';
+import { languageTag, t } from '@/locales/i18n';
 import { colors, controls, fonts, moodRamp, radii, shadows, spacing, type } from '@/theme/tokens';
 import type { Log } from '@/types/db';
 
 function sectionTitle(localDate: string): string {
   const today = localDateString();
   const yesterday = localDateString(new Date(Date.now() - 86_400_000));
-  if (localDate === today) return 'TODAY';
-  if (localDate === yesterday) return 'YESTERDAY';
+  if (localDate === today) return t('dates.today');
+  if (localDate === yesterday) return t('dates.yesterday');
   const d = new Date(`${localDate}T12:00:00`);
-  return d
-    .toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
-    .toUpperCase()
-    .replace(',', ' ·');
+  const weekday = d.toLocaleDateString(languageTag, { weekday: 'long' });
+  const month = d.toLocaleDateString(languageTag, { month: 'long' });
+  return t('formats.sectionDate', { weekday, month, day: d.getDate() }).toUpperCase();
 }
 
 function entryTime(createdAt: string): string {
-  return new Date(createdAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return new Date(createdAt).toLocaleTimeString(languageTag, {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
 function logChip(log: Log): string {
   const activity = log.details?.activity;
   const name = typeof activity === 'string' ? activity : CATEGORY_META[log.category].label;
-  if (log.value !== null) return log.unit ? `${name} · ${log.value} ${log.unit}` : `${name} · ${log.value}`;
-  if (log.duration_min !== null) return `${name} · ${log.duration_min} min`;
+  if (log.value !== null) {
+    return log.unit
+      ? t('formats.namedValueWithUnit', { name, value: log.value, unit: log.unit })
+      : t('formats.namedValue', { name, value: log.value });
+  }
+  if (log.duration_min !== null) {
+    return t('formats.namedMinutes', { name, minutes: log.duration_min });
+  }
   return name;
 }
 
@@ -102,24 +111,27 @@ export default function TimelineScreen() {
   return (
     <Screen style={styles.root}>
       <View style={styles.header}>
-        <Text style={type.display2}>timeline</Text>
+        <Text style={type.display2}>{t('timeline.title')}</Text>
       </View>
 
       {waitingOnConfig ? (
         <EmptyState
-          title="not connected yet"
-          hint="finish the supabase setup in the README, then your entries appear here."
+          title={t('timeline.notConnected.title')}
+          hint={t('timeline.notConnected.hint')}
         />
       ) : isPending ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.violet} />
         </View>
       ) : isError ? (
-        <EmptyState title="couldn't load your entries" hint="pull to retry, or check your connection." />
+        <EmptyState
+          title={t('timeline.loadError.title')}
+          hint={t('timeline.loadError.hint')}
+        />
       ) : sections.length === 0 ? (
         <EmptyState
-          title="no entries yet"
-          hint="your story starts the first time you talk. entries land here, newest first."
+          title={t('timeline.empty.title')}
+          hint={t('timeline.empty.hint')}
         />
       ) : (
         <SectionList

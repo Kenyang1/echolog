@@ -10,6 +10,7 @@ import { useAuth, useIsAnonymous } from '@/features/auth/AuthProvider';
 import { signOut } from '@/features/auth/authApi';
 import { clearDemoData, seedDemoData } from '@/features/entries/seedDemoData';
 import { entriesKey } from '@/features/entries/queries';
+import { t } from '@/locales/i18n';
 import { colors, fonts, radii, spacing, type } from '@/theme/tokens';
 
 // Phase 2: theme + launch toggles, audio retention, export JSON, delete account.
@@ -20,14 +21,17 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState(false);
 
   const confirmSignOut = () => {
-    Alert.alert('sign out?', 'your entries stay with your account. this phone starts fresh.', [
-      { text: 'stay', style: 'cancel' },
+    Alert.alert(t('settings.signOutConfirm.title'), t('settings.signOutConfirm.message'), [
+      { text: t('settings.signOutConfirm.stay'), style: 'cancel' },
       {
-        text: 'sign out',
+        text: t('settings.signOutConfirm.confirm'),
         style: 'destructive',
         onPress: () =>
           signOut().catch((e) =>
-            Alert.alert("couldn't sign out", e instanceof Error ? e.message : 'try again?')
+            Alert.alert(
+              t('settings.signOutConfirm.errorTitle'),
+              e instanceof Error ? e.message : t('common.tryAgainQuestion')
+            )
           ),
       },
     ]);
@@ -39,9 +43,12 @@ export default function SettingsScreen() {
     try {
       await fn();
       queryClient.invalidateQueries({ queryKey: entriesKey });
-      Alert.alert('done', label);
+      Alert.alert(t('settings.action.successTitle'), label);
     } catch (e) {
-      Alert.alert("couldn't do that", e instanceof Error ? e.message : 'try again?');
+      Alert.alert(
+        t('settings.action.errorTitle'),
+        e instanceof Error ? e.message : t('common.tryAgainQuestion')
+      );
     } finally {
       setBusy(false);
     }
@@ -51,32 +58,32 @@ export default function SettingsScreen() {
     <Screen>
       <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backButton}>
         <Ionicons name="chevron-back" size={22} color={colors.ink} />
-        <Text style={styles.backLabel}>back</Text>
+        <Text style={styles.backLabel}>{t('settings.back')}</Text>
       </Pressable>
       <View style={styles.header}>
-        <Text style={type.display2}>settings</Text>
+        <Text style={type.display2}>{t('settings.title')}</Text>
       </View>
       <Card style={styles.card}>
-        <Text style={type.caption}>account</Text>
+        <Text style={type.caption}>{t('settings.account')}</Text>
         {auth.status !== 'ready' ? (
-          <Text style={type.bodyMuted}>{auth.status}</Text>
+          <Text style={type.bodyMuted}>
+            {t(`settings.status.${auth.status}`)}
+          </Text>
         ) : isAnonymous ? (
           <>
-            <Text style={type.bodyMuted}>
-              anonymous — your entries live only on this phone
-            </Text>
+            <Text style={type.bodyMuted}>{t('settings.anonymousMessage')}</Text>
             <Pressable
               style={styles.accountButton}
               onPress={() => router.push('/auth?mode=signup')}
             >
-              <Text style={styles.accountButtonLabel}>create account — keep them safe</Text>
+              <Text style={styles.accountButtonLabel}>{t('settings.createAccount')}</Text>
             </Pressable>
             <Pressable
               style={styles.accountGhost}
               onPress={() => router.push('/auth?mode=login')}
               hitSlop={8}
             >
-              <Text style={styles.accountGhostLabel}>already have an account? log in</Text>
+              <Text style={styles.accountGhostLabel}>{t('settings.loginPrompt')}</Text>
             </Pressable>
           </>
         ) : (
@@ -85,7 +92,9 @@ export default function SettingsScreen() {
               {auth.session.user.email ?? auth.session.user.id}
             </Text>
             <Pressable style={styles.accountGhost} onPress={confirmSignOut} hitSlop={8}>
-              <Text style={[styles.accountGhostLabel, styles.signOutLabel]}>sign out</Text>
+              <Text style={[styles.accountGhostLabel, styles.signOutLabel]}>
+                {t('settings.signOut')}
+              </Text>
             </Pressable>
           </>
         )}
@@ -93,21 +102,23 @@ export default function SettingsScreen() {
 
       {__DEV__ ? (
         <>
-          <Text style={styles.devLabel}>dev tools</Text>
+          <Text style={styles.devLabel}>{t('settings.devTools')}</Text>
           <Card style={styles.card}>
             <Pressable
               style={[styles.devButton, busy && styles.devButtonBusy]}
               disabled={busy}
-              onPress={() => run('seeded 5 demo entries over 4 days', seedDemoData)}
+              onPress={() => run(t('settings.seedSuccess'), seedDemoData)}
             >
-              <Text style={styles.devButtonLabel}>seed demo data</Text>
+              <Text style={styles.devButtonLabel}>{t('settings.seedDemoData')}</Text>
             </Pressable>
             <Pressable
               style={[styles.devButton, busy && styles.devButtonBusy]}
               disabled={busy}
-              onPress={() => run('seeded entries removed', clearDemoData)}
+              onPress={() => run(t('settings.clearSuccess'), clearDemoData)}
             >
-              <Text style={[styles.devButtonLabel, styles.devDanger]}>clear seeded data</Text>
+              <Text style={[styles.devButtonLabel, styles.devDanger]}>
+                {t('settings.clearDemoData')}
+              </Text>
             </Pressable>
           </Card>
         </>

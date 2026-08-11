@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useAuth } from '@/features/auth/AuthProvider';
-import { supabase } from '@/lib/supabase';
+import { CATEGORY_META } from '@/features/entries/categoryMeta';
 import { localDateString } from '@/lib/dates';
+import { supabase } from '@/lib/supabase';
+import { t } from '@/locales/i18n';
 import type { Category, Entry, Log } from '@/types/db';
 
 export type EntryWithLogs = Entry & { logs: Log[] };
@@ -88,13 +90,19 @@ export function todaySummaryChips(entries: EntryWithLogs[] | undefined): string[
   for (const category of CHIP_ORDER) {
     const logs = byCategory.get(category);
     if (!logs || logs.length === 0) continue;
+    const name = CATEGORY_META[category].label;
     const totalValue = logs.reduce((sum, l) => sum + (l.value ?? 0), 0);
     const totalMin = logs.reduce((sum, l) => sum + (l.duration_min ?? 0), 0);
     const unit = logs.find((l) => l.unit)?.unit;
-    if (totalValue > 0 && unit) chips.push(`${category} · ${totalValue} ${unit}`);
-    else if (totalValue > 0) chips.push(`${category} · ${totalValue}`);
-    else if (totalMin > 0) chips.push(`${category} · ${totalMin} min`);
-    else chips.push(`${category} ✓`);
+    if (totalValue > 0 && unit) {
+      chips.push(t('formats.namedValueWithUnit', { name, value: totalValue, unit }));
+    } else if (totalValue > 0) {
+      chips.push(t('formats.namedValue', { name, value: totalValue }));
+    } else if (totalMin > 0) {
+      chips.push(t('formats.namedMinutes', { name, minutes: totalMin }));
+    } else {
+      chips.push(t('formats.namedComplete', { name }));
+    }
   }
   return chips;
 }

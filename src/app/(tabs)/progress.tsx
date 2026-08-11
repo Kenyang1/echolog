@@ -13,7 +13,8 @@ import {
   lastWeek,
   streakDays,
 } from '@/features/progress/compute';
-import { colors, controls, fonts, radii, spacing, type } from '@/theme/tokens';
+import { t } from '@/locales/i18n';
+import { colors, controls, fonts, spacing, type } from '@/theme/tokens';
 import type { Category } from '@/types/db';
 
 // Artboard 06 — streak card with the one hand-written caption, "this week"
@@ -33,11 +34,11 @@ export default function ProgressScreen() {
     return (
       <Screen style={styles.root}>
         <View style={styles.header}>
-          <Text style={type.display2}>progress</Text>
+          <Text style={type.display2}>{t('progress.title')}</Text>
         </View>
         <EmptyState
-          title="not connected yet"
-          hint="finish the supabase setup in the README, then your progress lives here."
+          title={t('progress.notConnected.title')}
+          hint={t('progress.notConnected.hint')}
         />
       </Screen>
     );
@@ -46,18 +47,20 @@ export default function ProgressScreen() {
   return (
     <Screen style={styles.root}>
       <View style={styles.header}>
-        <Text style={type.display2}>progress</Text>
+        <Text style={type.display2}>{t('progress.title')}</Text>
       </View>
 
       <Card style={styles.streakCard}>
         <Text style={styles.streakNumber}>{streak}</Text>
-        <Text style={type.hand}>{streak === 1 ? 'day of showing up' : 'days of showing up'}</Text>
+        <Text style={type.hand}>
+          {t(streak === 1 ? 'progress.oneDay' : 'progress.manyDays')}
+        </Text>
         <Text style={styles.hint}>
-          {streak === 0 ? 'log anything today to start' : 'quietly building'}
+          {t(streak === 0 ? 'progress.startHint' : 'progress.buildingHint')}
         </Text>
       </Card>
 
-      <Text style={styles.sectionLabel}>this week</Text>
+      <Text style={styles.sectionLabel}>{t('progress.thisWeek')}</Text>
       <Card style={styles.weekCard}>
         <View style={styles.dotRow}>
           {week.map((day) => (
@@ -75,7 +78,7 @@ export default function ProgressScreen() {
         </View>
       </Card>
 
-      <Text style={styles.sectionLabel}>by habit</Text>
+      <Text style={styles.sectionLabel}>{t('progress.byHabit')}</Text>
       <Card style={styles.gridCard}>
         {GRID_CATEGORIES.map((category, index) => {
           const dates = categoryDates(entries, category);

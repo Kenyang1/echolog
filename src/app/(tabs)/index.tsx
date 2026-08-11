@@ -22,6 +22,7 @@ import { useRecorder, type RecordingResult } from '@/features/recording/useRecor
 import { TypeOverlay } from '@/features/typing/TypeOverlay';
 import { eyebrowDate } from '@/lib/dates';
 import { tick } from '@/lib/haptics';
+import { t } from '@/locales/i18n';
 import { colors, controls, fonts, radii, shadows, spacing, type } from '@/theme/tokens';
 
 export default function TalkScreen() {
@@ -60,11 +61,14 @@ export default function TalkScreen() {
         if (shown) return;
         await AsyncStorage.setItem(NUDGE_KEY, '1').catch(() => {});
         Alert.alert(
-          'keep your entries safe',
-          'your words live only on this phone right now. a free account keeps them yours if anything happens to it.',
+          t('talk.accountNudge.title'),
+          t('talk.accountNudge.message'),
           [
-            { text: 'not now', style: 'cancel' },
-            { text: 'create account', onPress: () => router.push('/auth?mode=signup') },
+            { text: t('talk.accountNudge.notNow'), style: 'cancel' },
+            {
+              text: t('talk.accountNudge.createAccount'),
+              onPress: () => router.push('/auth?mode=signup'),
+            },
           ]
         );
       })();
@@ -119,9 +123,9 @@ export default function TalkScreen() {
 
   const offerParseRecovery = useCallback(
     (transcript: string, source: 'voice' | 'text', durationMs: number, message: string) => {
-      Alert.alert("couldn't make sense of that", message, [
+      Alert.alert(t('talk.parseRecovery.title'), message, [
         {
-          text: 'try again',
+          text: t('common.tryAgain'),
           onPress: async () => {
             if (busyRef.current) return;
             setBusy(true);
@@ -132,7 +136,7 @@ export default function TalkScreen() {
                 transcript,
                 source,
                 durationMs,
-                e instanceof Error ? e.message : 'still not working'
+                e instanceof Error ? e.message : t('common.stillNotWorking')
               );
             } finally {
               setBusy(false);
@@ -140,7 +144,7 @@ export default function TalkScreen() {
           },
         },
         {
-          text: 'save as journal',
+          text: t('talk.parseRecovery.saveAsJournal'),
           onPress: () => {
             setPendingEntry({
               transcript,
@@ -155,7 +159,7 @@ export default function TalkScreen() {
             router.push('/review');
           },
         },
-        { text: 'discard', style: 'cancel' },
+        { text: t('common.discard'), style: 'cancel' },
       ]);
     },
     [parseAndReview, setBusy]
@@ -168,7 +172,10 @@ export default function TalkScreen() {
       try {
         const transcript = await transcribeAudio(result.uri);
         if (!transcript) {
-          Alert.alert("didn't catch that", 'the recording came back empty — try again?');
+          Alert.alert(
+            t('talk.emptyRecording.title'),
+            t('talk.emptyRecording.message')
+          );
           return;
         }
         try {
@@ -178,17 +185,17 @@ export default function TalkScreen() {
             transcript,
             'voice',
             result.durationMs,
-            e instanceof Error ? e.message : 'something went wrong'
+            e instanceof Error ? e.message : t('common.somethingWentWrong')
           );
         }
       } catch (e) {
         // Transcription failed — the audio file still exists, so retry works.
         Alert.alert(
-          "couldn't hear that back",
-          e instanceof PipelineError ? e.message : 'something went wrong — try again?',
+          t('talk.transcriptionError.title'),
+          e instanceof PipelineError ? e.message : t('common.somethingWentWrongTryAgain'),
           [
-            { text: 'try again', onPress: () => runVoicePipeline(result) },
-            { text: 'discard', style: 'cancel' },
+            { text: t('common.tryAgain'), onPress: () => runVoicePipeline(result) },
+            { text: t('common.discard'), style: 'cancel' },
           ]
         );
       } finally {
@@ -202,7 +209,7 @@ export default function TalkScreen() {
     (result: RecordingResult) => {
       setOverlayOpen(false);
       if (result.tooShort) {
-        Alert.alert("didn't catch that", 'try again — even one sentence is plenty.');
+        Alert.alert(t('talk.emptyRecording.title'), t('talk.emptyRecording.tooShort'));
         return;
       }
       runVoicePipeline(result);
@@ -219,12 +226,12 @@ export default function TalkScreen() {
       tick();
       setOverlayOpen(true);
     } else if (outcome === 'permission-denied') {
-      Alert.alert('microphone is off', 'enable the mic in system settings, or type instead.');
+      Alert.alert(t('talk.microphoneOff.title'), t('talk.microphoneOff.message'));
       setTypeOpen(true);
     } else {
       Alert.alert(
-        "couldn't start recording",
-        recorder.startError ?? 'something went wrong — try typing instead?'
+        t('talk.recordingStartError.title'),
+        recorder.startError ?? t('talk.recordingStartError.fallback')
       );
     }
   }, [recorder]);
@@ -252,7 +259,12 @@ export default function TalkScreen() {
       try {
         await parseAndReview(text, 'text', 0);
       } catch (e) {
-        offerParseRecovery(text, 'text', 0, e instanceof Error ? e.message : 'something went wrong');
+        offerParseRecovery(
+          text,
+          'text',
+          0,
+          e instanceof Error ? e.message : t('common.somethingWentWrong')
+        );
       } finally {
         setBusy(false);
       }
@@ -261,24 +273,24 @@ export default function TalkScreen() {
   );
 
   const stageHint = processing
-    ? 'thinking…'
+    ? t('talk.stage.thinking')
     : justSaved
-      ? 'got it. saved to today.'
-      : 'talk for fifteen seconds';
+      ? t('talk.stage.saved')
+      : t('talk.stage.ready');
 
   return (
     <Screen>
       <View style={styles.header}>
         <View>
           <Text style={type.eyebrow}>{eyebrowDate()}</Text>
-          <Text style={[type.display1, styles.headline]}>today</Text>
+          <Text style={[type.display1, styles.headline]}>{t('talk.title')}</Text>
         </View>
         <Pressable style={styles.echoButton} onPress={() => router.push('/settings')}>
           <MiniEchoMark size={26} />
         </Pressable>
       </View>
 
-      <Text style={styles.loggedLabel}>logged today</Text>
+      <Text style={styles.loggedLabel}>{t('talk.loggedToday')}</Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -286,17 +298,21 @@ export default function TalkScreen() {
         contentContainerStyle={styles.chipRow}
       >
         {auth.status === 'unconfigured' ? (
-          <Chip label="supabase not configured — see README" />
+          <Chip label={t('talk.summary.supabaseNotConfigured')} />
         ) : auth.status === 'error' ? (
-          <Pressable onPress={() => Alert.alert('connection error', auth.message)}>
-            <Chip label="connection error — tap for details" />
+          <Pressable onPress={() => Alert.alert(t('talk.summary.connectionErrorTitle'), auth.message)}>
+            <Chip label={t('talk.summary.connectionErrorChip')} />
           </Pressable>
         ) : todayChips.length > 0 ? (
           todayChips.map((chip) => <Chip key={chip} label={chip} />)
         ) : todayNotes > 0 ? (
-          <Chip label={`${todayNotes} ${todayNotes === 1 ? 'note' : 'notes'} today`} />
+          <Chip
+            label={t(todayNotes === 1 ? 'talk.summary.oneNote' : 'talk.summary.manyNotes', {
+              count: todayNotes,
+            })}
+          />
         ) : (
-          <Chip label="nothing yet — say something" />
+          <Chip label={t('talk.summary.empty')} />
         )}
       </ScrollView>
 
@@ -327,7 +343,7 @@ export default function TalkScreen() {
           hitSlop={8}
         >
           <Ionicons name="create-outline" size={16} color={colors.stageTonalInk} />
-          <Text style={styles.typeInsteadLabel}>type instead</Text>
+          <Text style={styles.typeInsteadLabel}>{t('talk.typeInstead')}</Text>
         </Pressable>
       </View>
 

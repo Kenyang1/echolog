@@ -22,6 +22,7 @@ import {
 } from '@/features/auth/authApi';
 import { useEntries } from '@/features/entries/queries';
 import { success } from '@/lib/haptics';
+import { t } from '@/locales/i18n';
 import { colors, controls, fonts, radii, shadows, spacing } from '@/theme/tokens';
 
 // Artboards 12–13 — log in / sign up on the night stage. Creating an account
@@ -65,15 +66,15 @@ export default function AuthScreen() {
       if (result === 'converted') {
         success();
         router.back();
-        Alert.alert("you're in", 'your entries are tied to your account now.');
+        Alert.alert(t('auth.converted.title'), t('auth.converted.message'));
       } else {
         setAwaitingLink(true);
       }
     } catch (e) {
       if (e instanceof AccountExistsError) {
-        setErrorText('this email already has an account — log in instead?');
+        setErrorText(t('auth.accountExists'));
       } else {
-        setErrorText(e instanceof Error ? e.message : 'something went wrong — try again?');
+        setErrorText(e instanceof Error ? e.message : t('common.somethingWentWrongTryAgain'));
       }
     } finally {
       setBusy(false);
@@ -90,18 +91,23 @@ export default function AuthScreen() {
         success();
         router.back();
       } catch (e) {
-        setErrorText(e instanceof Error ? e.message : 'something went wrong — try again?');
+        setErrorText(e instanceof Error ? e.message : t('common.somethingWentWrongTryAgain'));
       } finally {
         setBusy(false);
       }
     };
     if (localCount > 0) {
       Alert.alert(
-        "about this phone's notes",
-        `the ${localCount} ${localCount === 1 ? 'entry' : 'entries'} logged on this phone before signing in will stay behind. your account's own entries load instead.`,
+        t('auth.localEntriesWarning.title'),
+        t(
+          localCount === 1
+            ? 'auth.localEntriesWarning.oneEntry'
+            : 'auth.localEntriesWarning.manyEntries',
+          { count: localCount }
+        ),
         [
-          { text: 'go back', style: 'cancel' },
-          { text: 'log in anyway', onPress: proceed },
+          { text: t('auth.localEntriesWarning.goBack'), style: 'cancel' },
+          { text: t('auth.localEntriesWarning.logInAnyway'), onPress: proceed },
         ]
       );
     } else {
@@ -110,7 +116,7 @@ export default function AuthScreen() {
   };
 
   const comingSoon = () =>
-    Alert.alert('coming on day 9', 'google and apple sign-in land next. email works today.');
+    Alert.alert(t('auth.comingSoon.title'), t('auth.comingSoon.message'));
 
   if (awaitingLink) {
     return (
@@ -121,16 +127,13 @@ export default function AuthScreen() {
         />
         <View style={styles.confirmWrap}>
           <Ionicons name="mail-unread-outline" size={40} color={colors.stageTonalInk} />
-          <Text style={styles.headline}>check your inbox</Text>
-          <Text style={styles.sub}>
-            tap the link we sent to {email.trim()} to finish. your entries stay safe on this
-            phone either way.
-          </Text>
+          <Text style={styles.headline}>{t('auth.inbox.title')}</Text>
+          <Text style={styles.sub}>{t('auth.inbox.message', { email: email.trim() })}</Text>
           <Pressable
             style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
             onPress={() => router.back()}
           >
-            <Text style={styles.ctaLabel}>done</Text>
+            <Text style={styles.ctaLabel}>{t('auth.inbox.done')}</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -154,18 +157,18 @@ export default function AuthScreen() {
           </Pressable>
 
           <Text style={styles.headline}>
-            {signup ? 'create your account' : 'welcome back'}
+            {t(signup ? 'auth.signup.headline' : 'auth.login.headline')}
           </Text>
           <Text style={styles.sub}>
-            {signup ? "fifteen seconds a day — that's it" : 'pick up where you left off'}
+            {t(signup ? 'auth.signup.subtitle' : 'auth.login.subtitle')}
           </Text>
 
-          <Text style={styles.fieldLabel}>email</Text>
+          <Text style={styles.fieldLabel}>{t('auth.fields.email')}</Text>
           <TextInput
             style={styles.input}
             value={email}
             onChangeText={setEmail}
-            placeholder="your email"
+            placeholder={t('auth.fields.emailPlaceholder')}
             placeholderTextColor={colors.stageInkSoft}
             autoCapitalize="none"
             autoComplete="email"
@@ -173,12 +176,12 @@ export default function AuthScreen() {
             keyboardAppearance="dark"
           />
 
-          <Text style={styles.fieldLabel}>password</Text>
+          <Text style={styles.fieldLabel}>{t('auth.fields.password')}</Text>
           <TextInput
             style={styles.input}
             value={password}
             onChangeText={setPassword}
-            placeholder="at least 8 characters"
+            placeholder={t('auth.fields.passwordPlaceholder')}
             placeholderTextColor={colors.stageInkSoft}
             secureTextEntry
             autoComplete={signup ? 'new-password' : 'current-password'}
@@ -187,18 +190,20 @@ export default function AuthScreen() {
 
           {signup ? (
             <>
-              <Text style={styles.fieldLabel}>confirm password</Text>
+              <Text style={styles.fieldLabel}>{t('auth.fields.confirmPassword')}</Text>
               <TextInput
                 style={[styles.input, mismatch && styles.inputError]}
                 value={confirm}
                 onChangeText={setConfirm}
-                placeholder="once more"
+                placeholder={t('auth.fields.confirmPasswordPlaceholder')}
                 placeholderTextColor={colors.stageInkSoft}
                 secureTextEntry
                 autoComplete="new-password"
                 keyboardAppearance="dark"
               />
-              {mismatch ? <Text style={styles.hintError}>these don't match yet</Text> : null}
+              {mismatch ? (
+                <Text style={styles.hintError}>{t('auth.fields.passwordMismatch')}</Text>
+              ) : null}
             </>
           ) : null}
 
@@ -216,24 +221,26 @@ export default function AuthScreen() {
             {busy ? (
               <ActivityIndicator color={colors.stageInk} />
             ) : (
-              <Text style={styles.ctaLabel}>{signup ? 'create account' : 'log in'}</Text>
+              <Text style={styles.ctaLabel}>
+                {t(signup ? 'auth.signup.submit' : 'auth.login.submit')}
+              </Text>
             )}
           </Pressable>
 
           <View style={styles.dividerRow}>
             <View style={styles.dividerLine} />
-            <Text style={styles.dividerLabel}>or</Text>
+            <Text style={styles.dividerLabel}>{t('auth.divider')}</Text>
             <View style={styles.dividerLine} />
           </View>
 
           <View style={styles.oauthRow}>
             <Pressable style={styles.oauthButton} onPress={comingSoon}>
               <Ionicons name="logo-google" size={18} color={colors.stageInk} />
-              <Text style={styles.oauthLabel}>google</Text>
+              <Text style={styles.oauthLabel}>{t('auth.providers.google')}</Text>
             </Pressable>
             <Pressable style={styles.oauthButton} onPress={comingSoon}>
               <Ionicons name="logo-apple" size={18} color={colors.stageInk} />
-              <Text style={styles.oauthLabel}>apple</Text>
+              <Text style={styles.oauthLabel}>{t('auth.providers.apple')}</Text>
             </Pressable>
           </View>
 
@@ -243,8 +250,10 @@ export default function AuthScreen() {
             style={styles.switchRow}
           >
             <Text style={styles.switchText}>
-              {signup ? 'already have an account? ' : "don't have an account? "}
-              <Text style={styles.switchLink}>{signup ? 'log in' : 'sign up'}</Text>
+              {t(signup ? 'auth.signup.switchPrompt' : 'auth.login.switchPrompt')}
+              <Text style={styles.switchLink}>
+                {t(signup ? 'auth.signup.switchAction' : 'auth.login.switchAction')}
+              </Text>
             </Text>
           </Pressable>
         </ScrollView>
