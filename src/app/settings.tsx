@@ -6,7 +6,8 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
-import { useAuth } from '@/features/auth/AuthProvider';
+import { useAuth, useIsAnonymous } from '@/features/auth/AuthProvider';
+import { signOut } from '@/features/auth/authApi';
 import { clearDemoData, seedDemoData } from '@/features/entries/seedDemoData';
 import { entriesKey } from '@/features/entries/queries';
 import { colors, fonts, radii, spacing, type } from '@/theme/tokens';
@@ -14,8 +15,23 @@ import { colors, fonts, radii, spacing, type } from '@/theme/tokens';
 // Phase 2: theme + launch toggles, audio retention, export JSON, delete account.
 export default function SettingsScreen() {
   const auth = useAuth();
+  const isAnonymous = useIsAnonymous();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
+
+  const confirmSignOut = () => {
+    Alert.alert('sign out?', 'your entries stay with your account. this phone starts fresh.', [
+      { text: 'stay', style: 'cancel' },
+      {
+        text: 'sign out',
+        style: 'destructive',
+        onPress: () =>
+          signOut().catch((e) =>
+            Alert.alert("couldn't sign out", e instanceof Error ? e.message : 'try again?')
+          ),
+      },
+    ]);
+  };
 
   const run = async (label: string, fn: () => Promise<unknown>) => {
     if (busy) return;
@@ -41,10 +57,38 @@ export default function SettingsScreen() {
         <Text style={type.display2}>settings</Text>
       </View>
       <Card style={styles.card}>
-        <Text style={type.caption}>session</Text>
-        <Text style={type.bodyMuted}>
-          {auth.status === 'ready' ? `anonymous · ${auth.session.user.id}` : auth.status}
-        </Text>
+        <Text style={type.caption}>account</Text>
+        {auth.status !== 'ready' ? (
+          <Text style={type.bodyMuted}>{auth.status}</Text>
+        ) : isAnonymous ? (
+          <>
+            <Text style={type.bodyMuted}>
+              anonymous — your entries live only on this phone
+            </Text>
+            <Pressable
+              style={styles.accountButton}
+              onPress={() => router.push('/auth?mode=signup')}
+            >
+              <Text style={styles.accountButtonLabel}>create account — keep them safe</Text>
+            </Pressable>
+            <Pressable
+              style={styles.accountGhost}
+              onPress={() => router.push('/auth?mode=login')}
+              hitSlop={8}
+            >
+              <Text style={styles.accountGhostLabel}>already have an account? log in</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Text style={type.bodyMuted}>
+              {auth.session.user.email ?? auth.session.user.id}
+            </Text>
+            <Pressable style={styles.accountGhost} onPress={confirmSignOut} hitSlop={8}>
+              <Text style={[styles.accountGhostLabel, styles.signOutLabel]}>sign out</Text>
+            </Pressable>
+          </>
+        )}
       </Card>
 
       {__DEV__ ? (
@@ -115,6 +159,31 @@ const styles = StyleSheet.create({
     color: colors.violet,
   },
   devDanger: {
+    color: colors.danger,
+  },
+  accountButton: {
+    marginTop: spacing.sm,
+    height: 44,
+    borderRadius: radii.field,
+    backgroundColor: colors.violet,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accountButtonLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: 14,
+    color: colors.card,
+  },
+  accountGhost: {
+    marginTop: spacing.sm,
+    alignSelf: 'flex-start',
+  },
+  accountGhostLabel: {
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    color: colors.violet,
+  },
+  signOutLabel: {
     color: colors.danger,
   },
 });

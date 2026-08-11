@@ -82,6 +82,7 @@ export default function RootLayout() {
           />
           <Stack.Screen name="entry/[id]" />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
         </Stack>
         </AuthProvider>
       </QueryClientProvider>
