@@ -1,8 +1,10 @@
 import type { Session } from '@supabase/supabase-js';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
@@ -23,10 +25,19 @@ export function useAuth(): AuthState {
   return useContext(AuthContext);
 }
 
-/** Ensures an anonymous Supabase session exists on first launch and keeps the
- *  profile row's timezone current. Real account linking is Phase 2. */
+/** True while the session belongs to an un-linked anonymous user. */
+export function useIsAnonymous(): boolean {
+  const auth = useAuth();
+  return auth.status === 'ready' && (auth.session.user.is_anonymous ?? false);
+}
+
+/** Ensures a session always exists: anonymous on first launch, a fresh
+ *  anonymous one after sign-out, and the permanent one once linked. The
+ *  profile row's timezone is kept current for every identity. */
 export function AuthProvider({ children }: PropsWithChildren) {
   const [state, setState] = useState<AuthState>({ status: 'loading', session: null });
+  const queryClient = useQueryClient();
+  const lastUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -36,25 +47,30 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     let cancelled = false;
 
+    const ensureProfile = async (session: Session) => {
+      const { error } = await supabase
+        .from('profiles')
+        .upsert({ id: session.user.id, timezone: getDeviceTimezone() });
+      if (error) throw error;
+    };
+
+    const bootstrapAnonymous = async () => {
+      const { data, error } = await supabase.auth.signInAnonymously();
+      if (error) throw error;
+      if (!data.session) throw new Error('Supabase returned no session');
+      await ensureProfile(data.session);
+      return data.session;
+    };
+
     (async () => {
       try {
         const {
           data: { session: existing },
         } = await supabase.auth.getSession();
 
-        let session = existing;
-        if (!session) {
-          const { data, error } = await supabase.auth.signInAnonymously();
-          if (error) throw error;
-          session = data.session;
-        }
-        if (!session) throw new Error('Supabase returned no session');
-
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .upsert({ id: session.user.id, timezone: getDeviceTimezone() });
-        if (profileError) throw profileError;
-
+        const session = existing ?? (await bootstrapAnonymous());
+        if (existing) await ensureProfile(existing);
+        lastUserIdRef.current = session.user.id;
         if (!cancelled) setState({ status: 'ready', session });
       } catch (e) {
         if (!cancelled) {
@@ -69,15 +85,45 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) setState({ status: 'ready', session });
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || (!session && event !== 'INITIAL_SESSION')) {
+        // The app never runs session-less: boot a fresh anonymous identity.
+        queryClient.clear();
+        lastUserIdRef.current = null;
+        setState({ status: 'loading', session: null });
+        bootstrapAnonymous()
+          .then((fresh) => {
+            lastUserIdRef.current = fresh.user.id;
+            if (!cancelled) setState({ status: 'ready', session: fresh });
+          })
+          .catch((e) => {
+            if (!cancelled) {
+              setState({
+                status: 'error',
+                session: null,
+                message: e instanceof Error ? e.message : String(e),
+              });
+            }
+          });
+        return;
+      }
+      if (session) {
+        // Identity switch (anonymous → signed-in account): drop the previous
+        // user's cached entries so nothing leaks across identities.
+        if (lastUserIdRef.current && lastUserIdRef.current !== session.user.id) {
+          queryClient.clear();
+          ensureProfile(session).catch(() => {});
+        }
+        lastUserIdRef.current = session.user.id;
+        setState({ status: 'ready', session });
+      }
     });
 
     return () => {
       cancelled = true;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [queryClient]);
 
   // Supabase recommends pausing token auto-refresh while backgrounded.
   useEffect(() => {

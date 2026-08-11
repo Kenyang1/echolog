@@ -74,3 +74,13 @@ Voice-first habit, mood, and journal tracker. Speak → transcribe → understan
 - **Day 5** ✅ Timeline (day-grouped) + entry detail with edit/delete + live today strip
 - **Day 6** ✅ text fallback, Echo thinking/bloom states, haptics, save celebration
 - **Day 7** ✅ bug bash, real Progress (streak + habit grid), demo seed data, [DEMO.md](./DEMO.md)
+
+### Phase 2
+
+- **Day 8** ✅ accounts: email sign-up converts the anonymous user in place (data survives), log-in with orphan warning, sign-out → fresh anonymous session, third-entry nudge
+- **Day 9** — Google + Apple sign-in
+- **Day 10** — offline outbox
+- **Day 11** — mood trend + weekly reflection
+- **Day 12** — profile, settings depth (audio retention, export, delete account)
+- **Day 13** — journal quality tuning, privacy policy v1
+- **Day 14** — EAS builds → TestFlight / Play internal

@@ -8,7 +8,9 @@ import { EchoOrb } from '@/components/echo/EchoOrb';
 import { MiniEchoMark } from '@/components/echo/MiniEchoMark';
 import { Chip } from '@/components/ui/Chip';
 import { Screen } from '@/components/ui/Screen';
-import { useAuth } from '@/features/auth/AuthProvider';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { useAuth, useIsAnonymous } from '@/features/auth/AuthProvider';
 import { consumeSaveCelebration } from '@/features/entries/celebrate';
 import { todayEntryCount, todaySummaryChips, useEntries } from '@/features/entries/queries';
 import { parseTranscript, PipelineError, transcribeAudio } from '@/features/parsing/api';
@@ -42,6 +44,32 @@ export default function TalkScreen() {
     busyRef.current = value;
     setProcessing(value);
   }, []);
+
+  // After the 3rd entry on an anonymous account, nudge once toward creating
+  // one ("keep your streak safe" — SPEC §3.2). Never nags again after that.
+  const isAnonymous = useIsAnonymous();
+  const nudgeCheckedRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (nudgeCheckedRef.current) return;
+      if (!isAnonymous || (entries?.length ?? 0) < 3) return;
+      nudgeCheckedRef.current = true;
+      (async () => {
+        const NUDGE_KEY = 'echolog.accountNudgeShown';
+        const shown = await AsyncStorage.getItem(NUDGE_KEY).catch(() => null);
+        if (shown) return;
+        await AsyncStorage.setItem(NUDGE_KEY, '1').catch(() => {});
+        Alert.alert(
+          'keep your entries safe',
+          'your words live only on this phone right now. a free account keeps them yours if anything happens to it.',
+          [
+            { text: 'not now', style: 'cancel' },
+            { text: 'create account', onPress: () => router.push('/auth?mode=signup') },
+          ]
+        );
+      })();
+    }, [isAnonymous, entries])
+  );
 
   // "start over" from the Review screen: reopen capture with the words
   // pre-filled — the user re-shapes or re-records, never re-remembers.
