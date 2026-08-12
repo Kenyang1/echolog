@@ -45,7 +45,22 @@ Voice-first habit, mood, and journal tracker. Speak → transcribe → understan
    Optional overrides: `PARSE_MODEL` (default `claude-haiku-4-5`), `STT_MODEL`
    (default `gpt-4o-mini-transcribe`).
 
-5. **Run**
+5. **OAuth providers** (for Google/Apple sign-in — one-time dashboard setup):
+   - **Supabase** → Authentication → URL Configuration → Redirect URLs: add
+     `exp://**` (Expo Go dev) and `echolog://**` (builds).
+   - **Supabase** → Authentication → Sign In / Up: enable **Allow manual linking**
+     (required so sign-up can attach Google to the anonymous user without
+     losing data).
+   - **Google**: [console.cloud.google.com](https://console.cloud.google.com) →
+     create an OAuth client (type **Web application**) with authorized redirect
+     URI `https://YOUR-PROJECT-REF.supabase.co/auth/v1/callback` → paste client
+     ID + secret into Supabase → Auth → Providers → Google.
+   - **Apple** (iOS): Supabase → Auth → Providers → Apple → enable, and add
+     `host.exp.Exponent` to **Authorized Client IDs** (that's Expo Go's bundle
+     id; the real bundle id joins it at build time, which needs the Apple
+     Developer Program).
+
+6. **Run**
 
    ```sh
    npx expo start
@@ -79,7 +94,7 @@ Voice-first habit, mood, and journal tracker. Speak → transcribe → understan
 ### Phase 2
 
 - **Day 8** ✅ accounts: email sign-up converts the anonymous user in place (data survives), log-in with orphan warning, sign-out → fresh anonymous session, third-entry nudge
-- **Day 9** — Google + Apple sign-in
+- **Day 9** ✅ Google sign-in (links in place on sign-up) + Apple sign-in (native sheet; replaces session until supabase-js ships id-token linking)
 - **Day 10** — offline outbox
 - **Day 11** — mood trend + weekly reflection
 - **Day 12** — profile, settings depth (audio retention, export, delete account)

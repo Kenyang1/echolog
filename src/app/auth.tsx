@@ -20,6 +20,14 @@ import {
   createAccount,
   signInExisting,
 } from '@/features/auth/authApi';
+import { useIsAnonymous } from '@/features/auth/AuthProvider';
+import {
+  appleAuth,
+  appleAvailable,
+  linkGoogle,
+  OAuthCanceled,
+  signInGoogle,
+} from '@/features/auth/oauth';
 import { useEntries } from '@/features/entries/queries';
 import { success } from '@/lib/haptics';
 import { t } from '@/locales/i18n';
@@ -44,6 +52,7 @@ export default function AuthScreen() {
   const [errorText, setErrorText] = useState<string | null>(null);
   const [awaitingLink, setAwaitingLink] = useState(false);
   const { data: entries } = useEntries();
+  const isAnonymous = useIsAnonymous();
 
   const signup = mode === 'signup';
   const mismatch = signup && confirm.length > 0 && confirm !== password;
@@ -81,9 +90,31 @@ export default function AuthScreen() {
     }
   };
 
-  const submitLogin = async () => {
+  // Session replacement orphans this device's anonymous entries — warn first
+  // (shared by email log-in and OAuth log-in).
+  const confirmLocalEntries = (proceed: () => void) => {
     const localCount = entries?.length ?? 0;
-    const proceed = async () => {
+    if (localCount === 0) {
+      proceed();
+      return;
+    }
+    Alert.alert(
+      t('auth.localEntriesWarning.title'),
+      t(
+        localCount === 1
+          ? 'auth.localEntriesWarning.oneEntry'
+          : 'auth.localEntriesWarning.manyEntries',
+        { count: localCount }
+      ),
+      [
+        { text: t('auth.localEntriesWarning.goBack'), style: 'cancel' },
+        { text: t('auth.localEntriesWarning.logInAnyway'), onPress: proceed },
+      ]
+    );
+  };
+
+  const submitLogin = async () => {
+    confirmLocalEntries(async () => {
       setBusy(true);
       setErrorText(null);
       try {
@@ -95,28 +126,39 @@ export default function AuthScreen() {
       } finally {
         setBusy(false);
       }
-    };
-    if (localCount > 0) {
-      Alert.alert(
-        t('auth.localEntriesWarning.title'),
-        t(
-          localCount === 1
-            ? 'auth.localEntriesWarning.oneEntry'
-            : 'auth.localEntriesWarning.manyEntries',
-          { count: localCount }
-        ),
-        [
-          { text: t('auth.localEntriesWarning.goBack'), style: 'cancel' },
-          { text: t('auth.localEntriesWarning.logInAnyway'), onPress: proceed },
-        ]
-      );
-    } else {
-      await proceed();
-    }
+    });
   };
 
-  const comingSoon = () =>
-    Alert.alert(t('auth.comingSoon.title'), t('auth.comingSoon.message'));
+  const runOAuth = (provider: 'google' | 'apple') => {
+    if (busy) return;
+    // Google in sign-up mode LINKS onto the anonymous user (same id, data
+    // survives). Everything else replaces the session, so it gets the
+    // orphan warning — including Apple sign-up, since supabase-js can't
+    // link native Apple tokens yet (see oauth.ts).
+    const linking = provider === 'google' && signup && isAnonymous;
+    const exec = async () => {
+      setBusy(true);
+      setErrorText(null);
+      try {
+        if (provider === 'google') {
+          if (linking) await linkGoogle();
+          else await signInGoogle();
+        } else {
+          await appleAuth();
+        }
+        success();
+        router.back();
+      } catch (e) {
+        if (!(e instanceof OAuthCanceled)) {
+          setErrorText(e instanceof Error ? e.message : t('common.somethingWentWrongTryAgain'));
+        }
+      } finally {
+        setBusy(false);
+      }
+    };
+    if (linking) exec();
+    else confirmLocalEntries(exec);
+  };
 
   if (awaitingLink) {
     return (
@@ -234,14 +276,24 @@ export default function AuthScreen() {
           </View>
 
           <View style={styles.oauthRow}>
-            <Pressable style={styles.oauthButton} onPress={comingSoon}>
+            <Pressable
+              style={[styles.oauthButton, busy && styles.oauthButtonBusy]}
+              onPress={() => runOAuth('google')}
+              disabled={busy}
+            >
               <Ionicons name="logo-google" size={18} color={colors.stageInk} />
               <Text style={styles.oauthLabel}>{t('auth.providers.google')}</Text>
             </Pressable>
-            <Pressable style={styles.oauthButton} onPress={comingSoon}>
-              <Ionicons name="logo-apple" size={18} color={colors.stageInk} />
-              <Text style={styles.oauthLabel}>{t('auth.providers.apple')}</Text>
-            </Pressable>
+            {appleAvailable ? (
+              <Pressable
+                style={[styles.oauthButton, busy && styles.oauthButtonBusy]}
+                onPress={() => runOAuth('apple')}
+                disabled={busy}
+              >
+                <Ionicons name="logo-apple" size={18} color={colors.stageInk} />
+                <Text style={styles.oauthLabel}>{t('auth.providers.apple')}</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           <Pressable
@@ -396,6 +448,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
     ...glass,
+  },
+  oauthButtonBusy: {
+    opacity: 0.5,
   },
   oauthLabel: {
     fontFamily: fonts.semibold,

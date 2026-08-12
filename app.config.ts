@@ -46,6 +46,8 @@ const config: ExpoConfig = {
     ],
     'expo-font',
     'expo-asset',
+    'expo-apple-authentication',
+    'expo-web-browser',
   ],
   experiments: {
     typedRoutes: true,
