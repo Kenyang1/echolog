@@ -162,9 +162,9 @@
       "goBack": "go back",
       "logInAnyway": "log in anyway"
     },
-    "comingSoon": {
-      "title": "coming on day 9",
-      "message": "google and apple sign-in land next. email works today."
+    "oauth": {
+      "noTokens": "the sign-in came back incomplete — try again?",
+      "noAuthUrl": "couldn't start the sign-in — try again?"
     },
     "inbox": {
       "title": "check your inbox",
