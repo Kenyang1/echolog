@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { t } from '@/locales/i18n';
 import { colors, controls, fonts, radii, shadows, spacing } from '@/theme/tokens';
 
 // Artboard 07 — the text fallback ("voice first, never voice only",
@@ -61,7 +61,7 @@ export function TypeOverlay({ visible, clearSignal, draft, onCancel, onSubmit }:
         />
         <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <View style={styles.header}>
-            <Text style={styles.headline}>what's on your mind?</Text>
+            <Text style={styles.headline}>{t('typing.headline')}</Text>
             <Pressable onPress={cancel} hitSlop={12} style={styles.closeButton}>
               <Ionicons name="close" size={20} color={colors.stageInkSoft} />
             </Pressable>
@@ -74,7 +74,7 @@ export function TypeOverlay({ visible, clearSignal, draft, onCancel, onSubmit }:
             multiline
             autoFocus
             maxLength={2000}
-            placeholder="type it like you'd say it — habits, mood, whatever's there"
+            placeholder={t('typing.placeholder')}
             placeholderTextColor={colors.stageInkSoft}
             keyboardAppearance="dark"
           />
@@ -88,7 +88,7 @@ export function TypeOverlay({ visible, clearSignal, draft, onCancel, onSubmit }:
             onPress={submit}
             disabled={!trimmed}
           >
-            <Text style={styles.ctaLabel}>use this</Text>
+            <Text style={styles.ctaLabel}>{t('typing.submit')}</Text>
           </Pressable>
         </KeyboardAvoidingView>
       </SafeAreaView>

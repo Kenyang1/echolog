@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { t } from '@/locales/i18n';
 import { colors, controls, fonts, radii, shadows, spacing } from '@/theme/tokens';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
@@ -62,9 +63,9 @@ export default function TabsLayout() {
       tabBar={(props) => <EchoTabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.paper } }}
     >
-      <Tabs.Screen name="index" options={{ title: 'talk' }} />
-      <Tabs.Screen name="timeline" options={{ title: 'timeline' }} />
-      <Tabs.Screen name="progress" options={{ title: 'progress' }} />
+      <Tabs.Screen name="index" options={{ title: t('tabs.talk') }} />
+      <Tabs.Screen name="timeline" options={{ title: t('tabs.timeline') }} />
+      <Tabs.Screen name="progress" options={{ title: t('tabs.progress') }} />
     </Tabs>
   );
 }

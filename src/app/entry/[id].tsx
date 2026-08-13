@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,7 +22,8 @@ import {
   useEntry,
   useUpdateJournal,
 } from '@/features/entries/queries';
-import { colors, controls, fonts, moodRamp, radii, spacing, type } from '@/theme/tokens';
+import { languageTag, t } from '@/locales/i18n';
+import { colors, fonts, moodRamp, radii, spacing, type } from '@/theme/tokens';
 import type { Log } from '@/types/db';
 
 // Day 5: full journal (editable), logs, mood, delete. Log-row editing after
@@ -31,23 +31,34 @@ import type { Log } from '@/types/db';
 
 function detailEyebrow(localDate: string, createdAt: string): string {
   const d = new Date(`${localDate}T12:00:00`);
-  const date = d
-    .toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
-    .toUpperCase()
-    .replace(',', ' ·');
+  const weekday = d.toLocaleDateString(languageTag, { weekday: 'long' });
+  const month = d.toLocaleDateString(languageTag, { month: 'long' });
+  const date = t('formats.sectionDate', {
+    weekday,
+    month,
+    day: d.getDate(),
+  }).toUpperCase();
   const time = new Date(createdAt)
-    .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    .toLocaleTimeString(languageTag, { hour: 'numeric', minute: '2-digit' })
     .toUpperCase();
-  return `${date} · ${time}`;
+  return t('formats.dateTime', { date, time });
 }
 
 function logSummary(log: Log): string {
   const parts: string[] = [];
   const activity = log.details?.activity;
   if (typeof activity === 'string') parts.push(activity);
-  if (log.value !== null) parts.push(log.unit ? `${log.value} ${log.unit}` : String(log.value));
-  if (log.duration_min !== null) parts.push(`${log.duration_min} min`);
-  return parts.length > 0 ? parts.join(' · ') : 'logged';
+  if (log.value !== null) {
+    parts.push(
+      log.unit
+        ? t('formats.valueWithUnit', { value: log.value, unit: log.unit })
+        : String(log.value)
+    );
+  }
+  if (log.duration_min !== null) {
+    parts.push(t('formats.minutes', { minutes: log.duration_min }));
+  }
+  return parts.length > 0 ? parts.join(t('formats.listSeparator')) : t('common.logged');
 }
 
 export default function EntryDetailScreen() {
@@ -69,22 +80,22 @@ export default function EntryDetailScreen() {
             <ActivityIndicator color={colors.violet} />
           </View>
         ) : (
-          <EmptyState title="entry not found" hint="it may have been deleted." />
+          <EmptyState title={t('entry.notFound.title')} hint={t('entry.notFound.hint')} />
         )}
       </Screen>
     );
   }
 
   const confirmDelete = () => {
-    Alert.alert('delete this entry?', 'its logs go with it. this cannot be undone.', [
-      { text: 'keep it', style: 'cancel' },
+    Alert.alert(t('entry.delete.title'), t('entry.delete.message'), [
+      { text: t('entry.delete.keep'), style: 'cancel' },
       {
-        text: 'delete',
+        text: t('entry.delete.confirm'),
         style: 'destructive',
         onPress: () =>
           deleteEntry.mutate(entry.id, {
             onSuccess: () => router.back(),
-            onError: (e) => Alert.alert("couldn't delete", e.message),
+            onError: (e) => Alert.alert(t('entry.delete.errorTitle'), e.message),
           }),
       },
     ]);
@@ -95,7 +106,7 @@ export default function EntryDetailScreen() {
       { id: entry.id, polishedText: journalText.trim() },
       {
         onSuccess: () => setJournal(null),
-        onError: (e) => Alert.alert("couldn't save", e.message),
+        onError: (e) => Alert.alert(t('entry.saveErrorTitle'), e.message),
       }
     );
   };
@@ -109,7 +120,7 @@ export default function EntryDetailScreen() {
               <Ionicons name="chevron-back" size={22} color={colors.ink} />
             </Pressable>
             <Pressable onPress={confirmDelete} hitSlop={12}>
-              <Text style={styles.deleteLabel}>delete</Text>
+              <Text style={styles.deleteLabel}>{t('common.delete')}</Text>
             </Pressable>
           </View>
 
@@ -136,7 +147,7 @@ export default function EntryDetailScreen() {
             onChangeText={setJournal}
             multiline
             scrollEnabled={false}
-            placeholder="write something…"
+            placeholder={t('entry.journalPlaceholder')}
             placeholderTextColor={colors.inkSoft}
           />
 
@@ -147,14 +158,14 @@ export default function EntryDetailScreen() {
               disabled={updateJournal.isPending}
             >
               <Text style={styles.saveLabel}>
-                {updateJournal.isPending ? 'saving…' : 'save changes'}
+                {t(updateJournal.isPending ? 'entry.saving' : 'entry.saveChanges')}
               </Text>
             </Pressable>
           ) : null}
 
           {entry.logs.length > 0 ? (
             <>
-              <Text style={styles.sectionLabel}>logged</Text>
+              <Text style={styles.sectionLabel}>{t('entry.logged')}</Text>
               {entry.logs.map((log) => (
                 <View key={log.id} style={styles.logRow}>
                   <View style={styles.logIcon}>

@@ -1,5 +1,6 @@
 import type { EntryWithLogs } from '@/features/entries/queries';
 import { localDateString } from '@/lib/dates';
+import { languageTag } from '@/locales/i18n';
 import type { Category } from '@/types/db';
 
 // Streak framing per SPEC §4: "days of showing up". A day counts if it has
@@ -40,7 +41,7 @@ export function lastWeek(): WeekDay[] {
     const d = shiftDays(today, -i);
     days.push({
       date: localDateString(d),
-      letter: d.toLocaleDateString('en-US', { weekday: 'narrow' }).toLowerCase(),
+      letter: d.toLocaleDateString(languageTag, { weekday: 'narrow' }).toLowerCase(),
       isToday: i === 0,
     });
   }

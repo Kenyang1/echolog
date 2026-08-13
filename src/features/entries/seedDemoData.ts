@@ -1,5 +1,6 @@
 import { localDateString } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
+import { t } from '@/locales/i18n';
 import type { Category } from '@/types/db';
 
 // Dev-only demo seeding (SPEC Day 7): four consecutive days of believable
@@ -95,7 +96,7 @@ export async function seedDemoData(): Promise<number> {
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session) throw new Error('no session — connect supabase first');
+  if (!session) throw new Error(t('errors.noSessionDev'));
 
   for (const seed of SEEDS) {
     const at = seedDate(seed.daysAgo, seed.hour, seed.minute);

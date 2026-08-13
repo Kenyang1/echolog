@@ -3,6 +3,7 @@ import { File } from 'expo-file-system';
 
 import { getDeviceTimezone } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
+import { t } from '@/locales/i18n';
 import {
   journalOnlyEntry,
   parseFallbackSchema,
@@ -26,7 +27,7 @@ export async function transcribeAudio(uri: string): Promise<string> {
   try {
     audioBase64 = await new File(uri).base64();
   } catch {
-    throw new PipelineError('transcribe', 'could not read the recording');
+    throw new PipelineError('transcribe', t('errors.recordingRead'));
   }
 
   const { data, error } = await supabase.functions.invoke('transcribe', {
@@ -51,7 +52,7 @@ export async function transcribeAudio(uri: string): Promise<string> {
 
   const result = transcribeResponseSchema.safeParse(data);
   if (!result.success) {
-    throw new PipelineError('transcribe', 'unexpected transcribe response');
+    throw new PipelineError('transcribe', t('errors.unexpectedTranscribeResponse'));
   }
   return result.data.transcript;
 }
@@ -97,7 +98,7 @@ export async function parseTranscript(transcript: string): Promise<{
 
   const result = parseResponseSchema.safeParse(data);
   if (!result.success) {
-    throw new PipelineError('parse', 'unexpected parse response');
+    throw new PipelineError('parse', t('errors.unexpectedParseResponse'));
   }
   return result.data;
 }

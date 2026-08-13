@@ -12,6 +12,7 @@ import { AppState } from 'react-native';
 
 import { getDeviceTimezone } from '@/lib/dates';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { t } from '@/locales/i18n';
 
 export type AuthState =
   | { status: 'loading'; session: null }
@@ -57,7 +58,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const bootstrapAnonymous = async () => {
       const { data, error } = await supabase.auth.signInAnonymously();
       if (error) throw error;
-      if (!data.session) throw new Error('Supabase returned no session');
+      if (!data.session) throw new Error(t('errors.authNoSession'));
       await ensureProfile(data.session);
       return data.session;
     };

@@ -1,6 +1,7 @@
 import type { ParsedLog } from '@/features/parsing/schema';
 import { localDateString } from '@/lib/dates';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { t } from '@/locales/i18n';
 
 export type SaveEntryInput = {
   transcript: string;
@@ -26,13 +27,13 @@ function shiftBack(date: string): string {
  *  on the Review screen — no silent writes (SPEC.md principle 2). */
 export async function saveEntry(input: SaveEntryInput): Promise<string> {
   if (!isSupabaseConfigured) {
-    throw new Error('supabase is not configured — see README setup');
+    throw new Error(t('errors.supabaseNotConfigured'));
   }
   const {
     data: { session },
   } = await supabase.auth.getSession();
   if (!session) {
-    throw new Error('no session — check your connection and try again');
+    throw new Error(t('errors.noSession'));
   }
 
   const today = localDateString(new Date(input.capturedAt));
@@ -74,9 +75,7 @@ export async function saveEntry(input: SaveEntryInput): Promise<string> {
       // transaction) is scheduled with Phase 2 reliability work.
       const { error: cleanupError } = await supabase.from('entries').delete().eq('id', entry.id);
       if (cleanupError) {
-        throw new Error(
-          'save may be incomplete — check your timeline before retrying'
-        );
+        throw new Error(t('errors.incompleteSave'));
       }
       throw new Error(logsError.message);
     }

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EchoOrb } from '@/components/echo/EchoOrb';
+import { t } from '@/locales/i18n';
 import { colors, controls, fonts, radii, shadows, spacing } from '@/theme/tokens';
 
 // Artboard 01 — full-bleed stage, Echo hero, page dots, violet pill CTA.
@@ -17,10 +18,8 @@ export default function WelcomeScreen() {
       <View style={styles.orbArea}>
         <EchoOrb size={190} />
       </View>
-      <Text style={styles.headline}>say it. it's saved.</Text>
-      <Text style={styles.sub}>
-        fifteen seconds of talking becomes your journal — habits, mood and all.
-      </Text>
+      <Text style={styles.headline}>{t('onboarding.headline')}</Text>
+      <Text style={styles.sub}>{t('onboarding.description')}</Text>
       <View style={styles.spacer} />
       <View style={styles.dots}>
         <View style={styles.dotActive} />
@@ -31,7 +30,7 @@ export default function WelcomeScreen() {
         style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
         onPress={() => router.replace('/')}
       >
-        <Text style={styles.ctaLabel}>get started</Text>
+        <Text style={styles.ctaLabel}>{t('onboarding.getStarted')}</Text>
       </Pressable>
     </SafeAreaView>
   );

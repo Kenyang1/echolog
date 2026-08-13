@@ -6,7 +6,6 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -33,6 +32,7 @@ import {
 } from '@/features/parsing/pendingEntry';
 import { setRetryDraft } from '@/features/parsing/retryDraft';
 import type { ParsedLog } from '@/features/parsing/schema';
+import { languageTag, t } from '@/locales/i18n';
 import { colors, controls, fonts, moodRamp, radii, shadows, spacing } from '@/theme/tokens';
 
 // Review & Confirm — artboard 04: Echo peeking over a paper sheet on the
@@ -82,16 +82,24 @@ function logSummary(log: ParsedLog): string {
   const parts: string[] = [];
   const activity = log.details?.activity;
   if (typeof activity === 'string') parts.push(activity);
-  if (log.value !== null) parts.push(log.unit ? `${log.value} ${log.unit}` : String(log.value));
-  if (log.duration_min !== null) parts.push(`${log.duration_min} min`);
-  return parts.length > 0 ? parts.join(' · ') : 'logged';
+  if (log.value !== null) {
+    parts.push(
+      log.unit
+        ? t('formats.valueWithUnit', { value: log.value, unit: log.unit })
+        : String(log.value)
+    );
+  }
+  if (log.duration_min !== null) {
+    parts.push(t('formats.minutes', { minutes: log.duration_min }));
+  }
+  return parts.length > 0 ? parts.join(t('formats.listSeparator')) : t('common.logged');
 }
 
 function eyebrowTime(capturedAt: number): string {
   const time = new Date(capturedAt)
-    .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    .toLocaleTimeString(languageTag, { hour: 'numeric', minute: '2-digit' })
     .toUpperCase();
-  return `TODAY · ${time}`;
+  return t('formats.todayTime', { time });
 }
 
 type CardProps = {
@@ -123,7 +131,9 @@ function LogCard({ log, editing, onToggleEdit, onChange, onRemove }: CardProps) 
           <Text style={styles.logSummary}>{logSummary(log)}</Text>
         </View>
         <Pressable onPress={onToggleEdit} hitSlop={8} style={styles.editButton}>
-          <Text style={styles.editLabel}>{editing ? 'done' : 'edit'}</Text>
+          <Text style={styles.editLabel}>
+            {t(editing ? 'review.done' : 'review.edit')}
+          </Text>
         </Pressable>
       </View>
 
@@ -154,34 +164,34 @@ function LogCard({ log, editing, onToggleEdit, onChange, onRemove }: CardProps) 
           </ScrollView>
           <View style={styles.fieldRow}>
             <View style={styles.field}>
-              <Text style={styles.fieldLabel}>amount</Text>
+              <Text style={styles.fieldLabel}>{t('review.fields.amount')}</Text>
               <TextInput
                 style={styles.fieldInput}
                 defaultValue={log.value === null ? '' : String(log.value)}
                 keyboardType="numeric"
-                placeholder="—"
+                placeholder={t('common.dashPlaceholder')}
                 placeholderTextColor={colors.inkSoft}
                 onChangeText={(t) => onChange({ ...log, value: numeric(t) })}
               />
             </View>
             <View style={[styles.field, styles.fieldWide]}>
-              <Text style={styles.fieldLabel}>unit</Text>
+              <Text style={styles.fieldLabel}>{t('review.fields.unit')}</Text>
               <TextInput
                 style={styles.fieldInput}
                 defaultValue={log.unit ?? ''}
-                placeholder="—"
+                placeholder={t('common.dashPlaceholder')}
                 placeholderTextColor={colors.inkSoft}
                 autoCapitalize="none"
                 onChangeText={(t) => onChange({ ...log, unit: t.trim() === '' ? null : t.trim() })}
               />
             </View>
             <View style={styles.field}>
-              <Text style={styles.fieldLabel}>minutes</Text>
+              <Text style={styles.fieldLabel}>{t('review.fields.minutes')}</Text>
               <TextInput
                 style={styles.fieldInput}
                 defaultValue={log.duration_min === null ? '' : String(log.duration_min)}
                 keyboardType="numeric"
-                placeholder="—"
+                placeholder={t('common.dashPlaceholder')}
                 placeholderTextColor={colors.inkSoft}
                 onChangeText={(t) => {
                   const n = numeric(t);
@@ -191,7 +201,7 @@ function LogCard({ log, editing, onToggleEdit, onChange, onRemove }: CardProps) 
             </View>
           </View>
           <Pressable onPress={onRemove} hitSlop={8} style={styles.removeButton}>
-            <Text style={styles.removeLabel}>remove this log</Text>
+            <Text style={styles.removeLabel}>{t('review.removeLog')}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -227,10 +237,10 @@ export default function ReviewScreen() {
       const current = getPendingEntry();
       if (!current) return;
       e.preventDefault();
-      Alert.alert('leave this entry?', 'nothing is saved yet.', [
-        { text: 'keep editing', style: 'cancel' },
+      Alert.alert(t('review.leave.title'), t('review.leave.message'), [
+        { text: t('review.leave.keepEditing'), style: 'cancel' },
         {
-          text: 'start over',
+          text: t('review.leave.startOver'),
           onPress: () => {
             setRetryDraft(current.transcript);
             clearPendingEntry();
@@ -238,7 +248,7 @@ export default function ReviewScreen() {
           },
         },
         {
-          text: 'discard',
+          text: t('review.leave.discard'),
           style: 'destructive',
           onPress: () => {
             clearPendingEntry();
@@ -258,7 +268,7 @@ export default function ReviewScreen() {
   if (!pending) {
     return (
       <View style={styles.emptyRoot}>
-        <EmptyState title="nothing to review" hint="record something on the talk screen first." />
+        <EmptyState title={t('review.empty.title')} hint={t('review.empty.hint')} />
       </View>
     );
   }
@@ -304,7 +314,10 @@ export default function ReviewScreen() {
       setSaveCelebration(moodScore);
       router.back();
     } catch (e) {
-      Alert.alert("couldn't save", e instanceof Error ? e.message : 'try again?');
+      Alert.alert(
+        t('review.saveErrorTitle'),
+        e instanceof Error ? e.message : t('common.tryAgainQuestion')
+      );
     } finally {
       setSaving(false);
     }
@@ -329,21 +342,16 @@ export default function ReviewScreen() {
             showsVerticalScrollIndicator={false}
           >
             <Text style={styles.eyebrow}>{eyebrowTime(pending.capturedAt)}</Text>
-            <Text style={styles.headline}>here's what we heard</Text>
+            <Text style={styles.headline}>{t('review.headline')}</Text>
 
             {pending.parsed.sensitive ? (
               <View style={styles.sensitiveBanner}>
-                <Text style={styles.sensitiveText}>
-                  sounds like a heavy moment. your words are saved for you only. if you need
-                  support right now — in the US, call or text 988.
-                </Text>
+                <Text style={styles.sensitiveText}>{t('review.sensitiveMessage')}</Text>
               </View>
             ) : null}
 
             {!pending.parsed.is_loggable && logs.length === 0 ? (
-              <Text style={styles.journalOnlyNote}>
-                didn't sound like a habit log — saving as a journal entry.
-              </Text>
+              <Text style={styles.journalOnlyNote}>{t('review.journalOnlyMessage')}</Text>
             ) : null}
 
             <View style={styles.cards}>
@@ -362,7 +370,7 @@ export default function ReviewScreen() {
               ))}
             </View>
 
-            <Text style={styles.sectionLabel}>mood</Text>
+            <Text style={styles.sectionLabel}>{t('review.mood')}</Text>
             <View style={styles.moodRow}>
               {moodRamp.map((color, i) => {
                 const score = i + 1;
@@ -387,7 +395,9 @@ export default function ReviewScreen() {
                     onPress={() => setMoodLabels(moodLabels.filter((l) => l !== label))}
                     hitSlop={6}
                   >
-                    <Text style={styles.moodLabel}>{label} ×</Text>
+                    <Text style={styles.moodLabel}>
+                      {t('formats.removableLabel', { label })}
+                    </Text>
                   </Pressable>
                 ))}
                 {moodLabels.length < 3 ? (
@@ -396,7 +406,7 @@ export default function ReviewScreen() {
                     value={newLabel}
                     onChangeText={setNewLabel}
                     onSubmitEditing={addLabel}
-                    placeholder="+ word"
+                    placeholder={t('review.moodWordPlaceholder')}
                     placeholderTextColor={colors.inkSoft}
                     autoCapitalize="none"
                     returnKeyType="done"
@@ -411,13 +421,13 @@ export default function ReviewScreen() {
               onChangeText={setJournal}
               multiline
               scrollEnabled={false}
-              placeholder="your journal entry"
+              placeholder={t('review.journalPlaceholder')}
               placeholderTextColor={colors.inkSoft}
             />
 
             {isLateNight ? (
               <View style={styles.yesterdayRow}>
-                <Text style={styles.yesterdayLabel}>log this for yesterday?</Text>
+                <Text style={styles.yesterdayLabel}>{t('review.logYesterday')}</Text>
                 <Switch
                   value={logForYesterday}
                   onValueChange={setLogForYesterday}
@@ -441,11 +451,11 @@ export default function ReviewScreen() {
               {saving ? (
                 <ActivityIndicator color={colors.stageInk} />
               ) : (
-                <Text style={styles.saveLabel}>save to today</Text>
+                <Text style={styles.saveLabel}>{t('review.saveToday')}</Text>
               )}
             </Pressable>
             <Pressable onPress={discard} hitSlop={8} style={styles.discardButton} disabled={saving}>
-              <Text style={styles.discardLabel}>discard</Text>
+              <Text style={styles.discardLabel}>{t('review.discard')}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
