@@ -112,6 +112,22 @@ The reviewed mock lives at `design/mock/echolog-design.dc.html` (13 artboards); 
 
 **Token additions from the mock (now canonical):** `violet-press` #5A4AE0 · `violet-tint` #E8E4FE (press #DCD5FD) · `stage-line` #332A57 · `stage-ink` #F4F1FF · `stage-ink-soft` #A79FC7 · tonal ink on stage #B3A7FF · echo-gradient mid stop #7B8FFC · `radius-field` 18, `radius-stage` 32, `radius-sm` 12 · Echo's construction = 3 hairline rings (teal 20% / violet 30% / violet 48%) around a radial two-hue core with a soft outer glow.
 
+## v1.2 — Plus set, Dynamic Island concepts, and the glass override (2026-08-12)
+
+The mock now holds **22 artboards** (design/mock/echolog-design.dc.html). New since v1.1:
+
+**Artboards 17–22 (Plus & monetization — build with the Day-15 monetization rails):** onboarding questions 1–2, the Plus screen, the gentle cap sheet, settings plan card, "why we charge" sheet. Verified against the paywall constraints: capture never gated, no red/locks/dimming on the cap sheet, transcript always shown safe with "save as journal" primary, dismissible "maybe later," no urgency mechanics.
+
+**Locked from artboard 19 (working prices, pending final call):** yearly $49.99 framed as **"$4.17/mo · two months free"** (preselected, violet→teal wash) vs monthly **$5.99**; CTA "start 7 days free"; disclosure line "free for 7 days, then $49.99 a year. cancel anytime."; values line "no ads. your words are never sold."; the headline mirrors the user's onboarding answer (dashed underline marks the template slot); social-proof slot exists but ships empty.
+
+**Artboards 14–16 (Dynamic Island idle/expanded/launch):** concept work only — requires leaving Expo Go for dev builds plus native Live Activities work. Stays on the post-launch backlog; not scheduled.
+
+**APPROVED PDS CHANGE — light-mode glassmorphism (user-directed in the design tool).** Supersedes v1's "white cards, hairline, one soft shadow" on light surfaces. The recipe:
+- Cards / chips / tab bar: `rgba(255,255,255,0.55)` fill + 22px backdrop blur + 1px `rgba(255,255,255,0.75)` hairline
+- Behind them: ambient blobs in the echo gradient hues only (48px blur, ≤26% opacity) over paper
+- Inner dividers: `rgba(28,22,51,0.08)`
+- Implementation: `expo-blur` on iOS; Android blur is costly/inconsistent → fallback is a `rgba(255,255,255,0.85)` fill without blur. Schedule as a dedicated restyle pass (Day 12, alongside the profile/settings rebuild).
+
 **Composition patterns locked from the mock:**
 - **Floating pill tab bar:** white pill (h62, radius full, hairline + soft shadow) floating 20px from screen edges; active tab is a violet pill with icon + label, inactive tabs are icon-only.
 - **Mini-Echo header button:** a 44px white circular button with a small teal orb mark, top-right of the Talk screen — the profile/settings entry point.

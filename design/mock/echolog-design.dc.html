@@ -8,7 +8,9 @@
 <body>
 <x-dc>
 <!--
-PDS SELF-AUDIT — echolog app screens (6 artboards)
+PDS SELF-AUDIT — echolog app screens
+DELIBERATE PDS OVERRIDE (user-requested): light mode now uses glassmorphism — cards/chips/tab bars are rgba(255,255,255,0.55) + 22px blur + 75% white hairline over violet→teal ambient blobs (blur 48px, ≤26% opacity). The PDS bans frosted glass on cream; this override applies it consistently across all light artboards. Inner dividers softened to rgba(28,22,51,0.08).
+FIFTH PASS (plus & monetization, 17-22): capture/save/history/privacy never paywalled — only AI understanding is metered. cap sheet: no red, no lock glyphs, no dimmed content, transcript shown safe, "save as journal" always primary. paywall: dismissible "maybe later", no countdowns or urgency, annual framed as monthly equivalent, headline mirrors onboarding answer (dashed underline = template slot). selected states use the sanctioned violet→teal wash. all copy sentence-case, zero exclamation marks, zero emoji.
 palette — every in-product hex is from tokens/colors.css:
   #FAF8F4 paper · #EFEBFA wash · #FFFFFF card · #1C1633 ink · #6E6787 ink-soft · #E5E0F2 line
   #6D5DF6 violet · #17132B stage · #221B3F stage-raised · #332A57 stage-line · #A79FC7 stage-ink-soft · #E8E4FE violet-tint · #8E7BFF/#5EEAD4 echo gradient (the only gradient; two hues max)
@@ -36,7 +38,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
 </helmet>
 <div style="display:flex;align-items:baseline;gap:14px;padding:0 8px;margin:0 0 12px 0">
   <div style="font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:22px;letter-spacing:-0.04em;color:rgba(255,255,255,0.92)">echolog</div>
-  <div style="font-size:12px;letter-spacing:0.04em;color:rgba(255,255,255,0.45)">app screens · thirteen artboards · 390×844 · echo pds</div>
+  <div style="font-size:12px;letter-spacing:0.04em;color:rgba(255,255,255,0.45)">app screens · twenty-two artboards · 390×844 · echo pds</div>
 </div>
 <sc-if value="{{ showNotes }}" hint-placeholder-val="{{ false }}">
   <div style="max-width:620px;margin:20px 8px 24px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:18px 22px">
@@ -44,6 +46,435 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
     <div style="margin-top:10px;font-size:12.5px;line-height:1.65;color:rgba(255,255,255,0.6)">1 · the home stage owns the screen — prompt, mic and fallback live inside the dark panel, lit by echo.<br>2 · echo is one geometry everywhere; expression is scale, ripple and dim — review shows only its arc.<br>3 · chips sit bare on paper; timeline cards take their height from real prose, never uniform blocks.<br>4 · mood trend is a hairline path with ramp-colored dots — no gradient strokes, no axes, no grid.<br>5 · chrome stays quiet: floating pill tab bar, eyebrow + lowercase display pairs, one hand-written caption in the whole set.</div>
   </div>
 </sc-if>
+<!-- fifth pass: plus & the gentle paywall (17-22). free never loses capture/save/history/privacy; what's metered is AI understanding. no red, no lock glyphs, no countdowns, no dimmed content, no guilt copy. paywall dismissible ("maybe later"); cap sheet leads with "your words are saved either way"; annual framed as monthly equivalent; selected states use the sanctioned violet->teal wash; plus headline mirrors the user's onboarding answer (dashed underline = template slot). -->
+<div style="padding:0 8px;margin-top:28px;font-size:12px;letter-spacing:0.04em;color:rgba(255,255,255,0.45)">fifth pass · plus &amp; the gentle paywall — onboarding questions · plus · cap · plan</div>
+<div style="display:flex;flex-wrap:wrap;gap:84px 60px;justify-content:center;align-items:flex-start;margin:28px 0 64px">
+
+  <div data-screen-label="17 onboarding — question 1" style="display:flex;flex-direction:column;align-items:center;gap:16px">
+    <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
+      <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#17132B">
+        <div style="position:absolute;top:30px;left:-70px;width:330px;height:330px;border-radius:50%;background:radial-gradient(circle at 40% 40%,rgba(142,123,255,0.30) 0%,rgba(94,234,212,0.12) 60%,rgba(94,234,212,0) 78%);filter:blur(48px)"></div>
+        <div style="position:absolute;inset:0;display:flex;flex-direction:column;padding:74px 20px 0;box-sizing:border-box">
+          <div style="margin-top:6px;display:flex;justify-content:center;gap:6px">
+            <div style="width:20px;height:8px;border-radius:999px;background:#6D5DF6"></div>
+            <div style="width:8px;height:8px;border-radius:999px;background:rgba(244,241,255,0.22)"></div>
+          </div>
+          <div style="margin-top:34px;display:flex;flex-direction:column;align-items:center;text-align:center">
+            <div style="position:relative;width:44px;height:44px;animation:echo-breathe 4s ease-in-out infinite">
+              <div style="position:absolute;inset:-44%;border-radius:50%;background:radial-gradient(circle,rgba(109,93,246,0.34) 0%,rgba(94,234,212,0.10) 52%,rgba(94,234,212,0) 70%)"></div>
+              <div style="position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(94,234,212,0.20)"></div>
+              <div style="position:absolute;inset:16%;border-radius:50%;border:1.5px solid rgba(142,123,255,0.42)"></div>
+              <div style="position:absolute;inset:32%;border-radius:50%;background:radial-gradient(circle at 50% 42%,#8E7BFF 0%,#8E7BFF 38%,#5EEAD4 100%);box-shadow:0 0 20px rgba(109,93,246,0.5)"></div>
+            </div>
+            <div style="margin-top:20px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:30px;letter-spacing:-0.02em;color:#F4F1FF;line-height:1.1">what brings you here?</div>
+            <div style="margin-top:8px;font-size:15px;color:#A79FC7">pick whichever fits today</div>
+          </div>
+          <div style="margin-top:30px;display:flex;flex-direction:column;gap:12px">
+            <div style="min-height:60px;box-sizing:border-box;border-radius:18px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);backdrop-filter:blur(22px);display:flex;align-items:center;padding:0 18px;font-size:16px;font-weight:600;color:#F4F1FF">i want to actually stick with journaling</div>
+            <div style="min-height:60px;box-sizing:border-box;border-radius:18px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);backdrop-filter:blur(22px);display:flex;align-items:center;padding:0 18px;font-size:16px;font-weight:600;color:#F4F1FF">keeping track of habits without the homework</div>
+            <div style="min-height:60px;box-sizing:border-box;border-radius:18px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);backdrop-filter:blur(22px);display:flex;align-items:center;padding:0 18px;font-size:16px;font-weight:600;color:#F4F1FF">understanding my moods better</div>
+            <div style="min-height:60px;box-sizing:border-box;border-radius:18px;background:linear-gradient(135deg,rgba(142,123,255,0.30),rgba(94,234,212,0.20));border:1px solid rgba(142,123,255,0.55);backdrop-filter:blur(22px);display:flex;align-items:center;gap:12px;padding:0 18px">
+              <div style="flex:1;font-size:16px;font-weight:600;color:#F4F1FF">all of it, honestly</div>
+              <div style="width:24px;height:24px;border-radius:50%;background:#6D5DF6;display:flex;align-items:center;justify-content:center;color:#FFFFFF;flex:none"><svg width="13" height="13" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M20 6 9 17l-5-5"></path></svg></div>
+            </div>
+          </div>
+          <div style="margin-top:24px;text-align:center;font-family:'Caveat','Segoe Print','Bradley Hand',cursive;font-size:19px;color:#B3A7FF">no wrong answers</div>
+        </div>
+        <div style="position:absolute;top:11px;left:50%;transform:translateX(-50%);width:122px;height:35px;border-radius:18px;background:#08070C;z-index:40"></div>
+        <div style="position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:12px 30px 0 38px;box-sizing:border-box;color:#F4F1FF;z-index:39">
+          <div style="font-size:15px;font-weight:600;letter-spacing:-0.01em">9:41</div>
+          <svg width="67" height="12" viewBox="0 0 67 12" style="display:block"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"></rect><rect x="5" y="5" width="3" height="6" rx="1" fill="currentColor"></rect><rect x="10" y="3" width="3" height="8" rx="1" fill="currentColor"></rect><rect x="15" y="1" width="3" height="10" rx="1" fill="currentColor"></rect><path d="M25.8 4.6a9.4 9.4 0 0 1 12.4 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><path d="M28.2 7.3a6 6 0 0 1 7.6 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><circle cx="32" cy="10" r="1.5" fill="currentColor"></circle><rect x="46" y="1" width="18" height="10" rx="3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1"></rect><rect x="48" y="3" width="11" height="6" rx="1.5" fill="currentColor"></rect><path d="M66 4.5v3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1;stroke-linecap:round"></path></svg>
+        </div>
+        <div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(244,241,255,0.32);z-index:40"></div>
+      </div>
+    </div>
+    <sc-if value="{{ showLabels }}" hint-placeholder-val="{{ true }}"><div style="font-size:12px;letter-spacing:0.05em;color:rgba(255,255,255,0.5)">17 · onboarding q1 — single-select, auto-advances</div></sc-if>
+  </div>
+
+  <div data-screen-label="18 onboarding — question 2" style="display:flex;flex-direction:column;align-items:center;gap:16px">
+    <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
+      <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#17132B">
+        <div style="position:absolute;top:30px;right:-80px;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle at 55% 40%,rgba(142,123,255,0.28) 0%,rgba(94,234,212,0.12) 60%,rgba(94,234,212,0) 78%);filter:blur(48px)"></div>
+        <div style="position:absolute;inset:0;display:flex;flex-direction:column;padding:74px 20px 0;box-sizing:border-box">
+          <div style="margin-top:6px;display:flex;justify-content:center;gap:6px">
+            <div style="width:8px;height:8px;border-radius:999px;background:rgba(244,241,255,0.22)"></div>
+            <div style="width:20px;height:8px;border-radius:999px;background:#6D5DF6"></div>
+          </div>
+          <div style="margin-top:34px;display:flex;flex-direction:column;align-items:center;text-align:center">
+            <div style="position:relative;width:44px;height:44px;animation:echo-breathe 4s ease-in-out infinite">
+              <div style="position:absolute;inset:-44%;border-radius:50%;background:radial-gradient(circle,rgba(109,93,246,0.34) 0%,rgba(94,234,212,0.10) 52%,rgba(94,234,212,0) 70%)"></div>
+              <div style="position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(94,234,212,0.20)"></div>
+              <div style="position:absolute;inset:16%;border-radius:50%;border:1.5px solid rgba(142,123,255,0.42)"></div>
+              <div style="position:absolute;inset:32%;border-radius:50%;background:radial-gradient(circle at 50% 42%,#8E7BFF 0%,#8E7BFF 38%,#5EEAD4 100%);box-shadow:0 0 20px rgba(109,93,246,0.5)"></div>
+            </div>
+            <div style="margin-top:20px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:30px;letter-spacing:-0.02em;color:#F4F1FF;line-height:1.1">how does logging usually go for you?</div>
+            <div style="margin-top:8px;font-size:15px;color:#A79FC7">be honest — it shapes how echo listens</div>
+          </div>
+          <div style="margin-top:30px;display:flex;flex-direction:column;gap:12px">
+            <div style="min-height:60px;box-sizing:border-box;border-radius:18px;background:linear-gradient(135deg,rgba(142,123,255,0.30),rgba(94,234,212,0.20));border:1px solid rgba(142,123,255,0.55);backdrop-filter:blur(22px);display:flex;align-items:center;gap:12px;padding:0 18px">
+              <div style="flex:1;font-size:16px;font-weight:600;color:#F4F1FF">i start strong then fall off</div>
+              <div style="width:24px;height:24px;border-radius:50%;background:#6D5DF6;display:flex;align-items:center;justify-content:center;color:#FFFFFF;flex:none"><svg width="13" height="13" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M20 6 9 17l-5-5"></path></svg></div>
+            </div>
+            <div style="min-height:60px;box-sizing:border-box;border-radius:18px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);backdrop-filter:blur(22px);display:flex;align-items:center;padding:0 18px;font-size:16px;font-weight:600;color:#F4F1FF">typing feels like homework</div>
+            <div style="min-height:60px;box-sizing:border-box;border-radius:18px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);backdrop-filter:blur(22px);display:flex;align-items:center;padding:0 18px;font-size:16px;font-weight:600;color:#F4F1FF">i've never really tried</div>
+            <div style="min-height:60px;box-sizing:border-box;border-radius:18px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);backdrop-filter:blur(22px);display:flex;align-items:center;padding:0 18px;font-size:16px;font-weight:600;color:#F4F1FF">i'm pretty consistent already</div>
+          </div>
+        </div>
+        <div style="position:absolute;top:11px;left:50%;transform:translateX(-50%);width:122px;height:35px;border-radius:18px;background:#08070C;z-index:40"></div>
+        <div style="position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:12px 30px 0 38px;box-sizing:border-box;color:#F4F1FF;z-index:39">
+          <div style="font-size:15px;font-weight:600;letter-spacing:-0.01em">9:41</div>
+          <svg width="67" height="12" viewBox="0 0 67 12" style="display:block"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"></rect><rect x="5" y="5" width="3" height="6" rx="1" fill="currentColor"></rect><rect x="10" y="3" width="3" height="8" rx="1" fill="currentColor"></rect><rect x="15" y="1" width="3" height="10" rx="1" fill="currentColor"></rect><path d="M25.8 4.6a9.4 9.4 0 0 1 12.4 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><path d="M28.2 7.3a6 6 0 0 1 7.6 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><circle cx="32" cy="10" r="1.5" fill="currentColor"></circle><rect x="46" y="1" width="18" height="10" rx="3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1"></rect><rect x="48" y="3" width="11" height="6" rx="1.5" fill="currentColor"></rect><path d="M66 4.5v3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1;stroke-linecap:round"></path></svg>
+        </div>
+        <div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(244,241,255,0.32);z-index:40"></div>
+      </div>
+    </div>
+    <sc-if value="{{ showLabels }}" hint-placeholder-val="{{ true }}"><div style="font-size:12px;letter-spacing:0.05em;color:rgba(255,255,255,0.5)">18 · onboarding q2 — this answer feeds the plus headline</div></sc-if>
+  </div>
+
+  <div data-screen-label="19 plus" style="display:flex;flex-direction:column;align-items:center;gap:16px">
+    <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
+      <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#17132B">
+        <div style="position:absolute;top:-40px;left:50%;transform:translateX(-50%);width:360px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(142,123,255,0.28) 0%,rgba(94,234,212,0.12) 58%,rgba(94,234,212,0) 78%);filter:blur(48px)"></div>
+        <div style="position:absolute;inset:0;display:flex;flex-direction:column;padding:74px 20px 0;box-sizing:border-box">
+          <div style="margin-top:4px;display:flex;flex-direction:column;align-items:center;text-align:center">
+            <div style="position:relative;width:44px;height:44px;animation:echo-breathe 4s ease-in-out infinite">
+              <div style="position:absolute;inset:-44%;border-radius:50%;background:radial-gradient(circle,rgba(109,93,246,0.34) 0%,rgba(94,234,212,0.10) 52%,rgba(94,234,212,0) 70%)"></div>
+              <div style="position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(94,234,212,0.20)"></div>
+              <div style="position:absolute;inset:16%;border-radius:50%;border:1.5px solid rgba(142,123,255,0.42)"></div>
+              <div style="position:absolute;inset:32%;border-radius:50%;background:radial-gradient(circle at 50% 42%,#8E7BFF 0%,#8E7BFF 38%,#5EEAD4 100%);box-shadow:0 0 20px rgba(109,93,246,0.5)"></div>
+            </div>
+            <div style="margin-top:12px;display:flex;align-items:center;gap:8px">
+              <div style="font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:20px;letter-spacing:-0.04em;color:#F4F1FF">echolog</div>
+              <div style="height:24px;padding:0 10px;border-radius:999px;background:linear-gradient(135deg,rgba(142,123,255,0.30),rgba(94,234,212,0.22));border:1px solid rgba(142,123,255,0.45);display:flex;align-items:center;font-size:12px;font-weight:700;color:#F4F1FF">plus</div>
+            </div>
+            <div style="margin-top:14px;font-size:13px;color:#A79FC7">you said <span style="border-bottom:1px dashed rgba(179,167,255,0.5);padding-bottom:1px">"i start strong then fall off"</span></div>
+            <div style="margin-top:8px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:28px;letter-spacing:-0.02em;color:#F4F1FF;line-height:1.15">let's make this the time it sticks.</div>
+          </div>
+          <div style="margin-top:22px;display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:center;color:#B3A7FF;flex:none"><svg width="17" height="17" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><path d="M12 19v3"></path></svg></div>
+              <div style="font-size:15px;color:#F4F1FF">echo listens to every entry, unlimited</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:center;color:#B3A7FF;flex:none"><svg width="17" height="17" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path></svg></div>
+              <div style="font-size:15px;color:#F4F1FF">a weekly reflection, drawn from your week</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:center;color:#B3A7FF;flex:none"><svg width="17" height="17" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M22 7 13.5 15.5 8.5 10.5 2 17"></path><path d="M16 7h6v6"></path></svg></div>
+              <div style="font-size:15px;color:#F4F1FF">mood trends across months, not just days</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:center;color:#B3A7FF;flex:none"><svg width="17" height="17" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M6 3l14 9-14 9z"></path></svg></div>
+              <div style="font-size:15px;color:#F4F1FF">longer recordings when there's more to say</div>
+            </div>
+          </div>
+          <div style="margin-top:22px;display:flex;gap:12px">
+            <div style="flex:1;border-radius:18px;padding:14px 16px;box-sizing:border-box;background:linear-gradient(135deg,rgba(142,123,255,0.30),rgba(94,234,212,0.20));border:1px solid rgba(142,123,255,0.55)">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                <div style="font-size:13px;font-weight:600;color:#F4F1FF">yearly</div>
+                <div style="height:20px;padding:0 8px;border-radius:999px;background:rgba(94,234,212,0.14);display:flex;align-items:center;font-size:11px;font-weight:700;color:#5EEAD4;white-space:nowrap">two months free</div>
+              </div>
+              <div style="margin-top:6px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:20px;letter-spacing:-0.02em;color:#F4F1FF">$4.17/mo</div>
+              <div style="margin-top:2px;font-size:12px;color:#A79FC7">billed $49.99 a year</div>
+            </div>
+            <div style="flex:1;border-radius:18px;padding:14px 16px;box-sizing:border-box;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);backdrop-filter:blur(22px)">
+              <div style="height:20px;display:flex;align-items:center;font-size:13px;font-weight:600;color:#A79FC7">monthly</div>
+              <div style="margin-top:6px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:20px;letter-spacing:-0.02em;color:#F4F1FF">$5.99/mo</div>
+              <div style="margin-top:2px;font-size:12px;color:#A79FC7">billed monthly</div>
+            </div>
+          </div>
+          <div style="margin-top:18px;height:56px;border-radius:999px;background:#6D5DF6;box-shadow:0 8px 20px rgba(109,93,246,0.24);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:#FFFFFF;flex:none">start 7 days free</div>
+          <div style="margin-top:10px;text-align:center;font-size:12px;color:#A79FC7">free for 7 days, then $49.99 a year. cancel anytime.</div>
+          <div style="margin-top:10px;text-align:center;font-size:13px;color:#A79FC7">no ads. your words are never sold.</div>
+          <div style="margin-top:14px;height:40px;border-radius:18px;border:1px dashed rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;letter-spacing:0.12em;color:rgba(244,241,255,0.35)">SOCIAL PROOF · LATER</div>
+          <div style="flex:1"></div>
+          <div style="margin-bottom:40px;text-align:center;font-size:15px;font-weight:600;color:#B3A7FF">maybe later</div>
+        </div>
+        <div style="position:absolute;top:11px;left:50%;transform:translateX(-50%);width:122px;height:35px;border-radius:18px;background:#08070C;z-index:40"></div>
+        <div style="position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:12px 30px 0 38px;box-sizing:border-box;color:#F4F1FF;z-index:39">
+          <div style="font-size:15px;font-weight:600;letter-spacing:-0.01em">9:41</div>
+          <svg width="67" height="12" viewBox="0 0 67 12" style="display:block"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"></rect><rect x="5" y="5" width="3" height="6" rx="1" fill="currentColor"></rect><rect x="10" y="3" width="3" height="8" rx="1" fill="currentColor"></rect><rect x="15" y="1" width="3" height="10" rx="1" fill="currentColor"></rect><path d="M25.8 4.6a9.4 9.4 0 0 1 12.4 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><path d="M28.2 7.3a6 6 0 0 1 7.6 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><circle cx="32" cy="10" r="1.5" fill="currentColor"></circle><rect x="46" y="1" width="18" height="10" rx="3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1"></rect><rect x="48" y="3" width="11" height="6" rx="1.5" fill="currentColor"></rect><path d="M66 4.5v3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1;stroke-linecap:round"></path></svg>
+        </div>
+        <div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(244,241,255,0.32);z-index:40"></div>
+      </div>
+    </div>
+    <sc-if value="{{ showLabels }}" hint-placeholder-val="{{ true }}"><div style="font-size:12px;letter-spacing:0.05em;color:rgba(255,255,255,0.5)">19 · plus — headline mirrors the onboarding answer · dismissible</div></sc-if>
+  </div>
+
+  <div data-screen-label="20 gentle cap" style="display:flex;flex-direction:column;align-items:center;gap:16px">
+    <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
+      <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#17132B">
+        <div style="position:absolute;top:60px;left:-60px;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle at 40% 40%,rgba(142,123,255,0.30) 0%,rgba(94,234,212,0.12) 60%,rgba(94,234,212,0) 78%);filter:blur(48px)"></div>
+        <div style="position:absolute;top:120px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:16px">
+          <div style="position:relative;width:96px;height:96px;animation:echo-breathe 4s ease-in-out infinite">
+            <div style="position:absolute;inset:-40%;border-radius:50%;background:radial-gradient(circle,rgba(109,93,246,0.30) 0%,rgba(94,234,212,0.08) 52%,rgba(94,234,212,0) 70%)"></div>
+            <div style="position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(94,234,212,0.20)"></div>
+            <div style="position:absolute;inset:16%;border-radius:50%;border:1.5px solid rgba(142,123,255,0.42)"></div>
+            <div style="position:absolute;inset:32%;border-radius:50%;background:radial-gradient(circle at 50% 42%,#8E7BFF 0%,#8E7BFF 38%,#5EEAD4 100%);box-shadow:0 0 26px rgba(109,93,246,0.45)"></div>
+          </div>
+          <div style="font-size:15px;color:#A79FC7">that's fifteen seconds, nicely done</div>
+        </div>
+        <div style="position:absolute;inset:0;background:rgba(11,10,15,0.55);z-index:20"></div>
+        <div style="position:absolute;left:0;right:0;bottom:0;border-radius:28px 28px 0 0;background:#221B3F;border-top:1px solid #332A57;box-shadow:0 -12px 40px rgba(0,0,0,0.35);padding:12px 20px 34px;box-sizing:border-box;z-index:30">
+          <div style="width:40px;height:5px;border-radius:3px;background:rgba(244,241,255,0.22);margin:0 auto"></div>
+          <div style="margin-top:22px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:22px;letter-spacing:-0.02em;color:#F4F1FF;line-height:1.15">echo's listening is used up</div>
+          <div style="margin-top:8px;font-size:15px;color:#A79FC7;line-height:1.5">for this month. your words are saved either way — nothing you said is lost.</div>
+          <div style="margin-top:18px;border-radius:18px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);backdrop-filter:blur(22px);padding:14px 16px">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:#A79FC7">TODAY · 8:14 PM</div>
+            <div style="margin-top:6px;font-size:15px;color:#F4F1FF;line-height:1.5">"long day but the run helped. dinner with sam, early night, feeling steadier than yesterday…"</div>
+          </div>
+          <div style="margin-top:12px;font-size:12px;color:#A79FC7">30 of 30 entries understood · resets august 1</div>
+          <div style="margin-top:18px;height:56px;border-radius:999px;background:#6D5DF6;box-shadow:0 8px 20px rgba(109,93,246,0.24);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:#FFFFFF">save as journal</div>
+          <div style="margin-top:10px;height:52px;border-radius:999px;background:rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;color:#B3A7FF">go unlimited</div>
+          <div style="margin-top:4px;height:44px;display:flex;align-items:center;justify-content:center;font-size:15px;color:#A79FC7">not now</div>
+        </div>
+        <div style="position:absolute;top:11px;left:50%;transform:translateX(-50%);width:122px;height:35px;border-radius:18px;background:#08070C;z-index:40"></div>
+        <div style="position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:12px 30px 0 38px;box-sizing:border-box;color:#F4F1FF;z-index:39">
+          <div style="font-size:15px;font-weight:600;letter-spacing:-0.01em">9:41</div>
+          <svg width="67" height="12" viewBox="0 0 67 12" style="display:block"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"></rect><rect x="5" y="5" width="3" height="6" rx="1" fill="currentColor"></rect><rect x="10" y="3" width="3" height="8" rx="1" fill="currentColor"></rect><rect x="15" y="1" width="3" height="10" rx="1" fill="currentColor"></rect><path d="M25.8 4.6a9.4 9.4 0 0 1 12.4 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><path d="M28.2 7.3a6 6 0 0 1 7.6 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><circle cx="32" cy="10" r="1.5" fill="currentColor"></circle><rect x="46" y="1" width="18" height="10" rx="3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1"></rect><rect x="48" y="3" width="11" height="6" rx="1.5" fill="currentColor"></rect><path d="M66 4.5v3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1;stroke-linecap:round"></path></svg>
+        </div>
+        <div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(244,241,255,0.32);z-index:40"></div>
+      </div>
+    </div>
+    <sc-if value="{{ showLabels }}" hint-placeholder-val="{{ true }}"><div style="font-size:12px;letter-spacing:0.05em;color:rgba(255,255,255,0.5)">20 · gentle cap — words saved either way · no red, no locks</div></sc-if>
+  </div>
+
+  <div data-screen-label="21 settings — plan" style="display:flex;flex-direction:column;align-items:center;gap:16px">
+    <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
+      <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#FAF8F4">
+        <div style="position:absolute;top:-90px;left:-70px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(142,123,255,0.26) 0%,rgba(94,234,212,0.12) 55%,rgba(94,234,212,0) 75%);filter:blur(48px)"></div><div style="position:absolute;bottom:60px;right:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(94,234,212,0.20) 0%,rgba(142,123,255,0.10) 55%,rgba(142,123,255,0) 75%);filter:blur(48px)"></div>
+        <div style="position:absolute;inset:0;padding:74px 20px 0;box-sizing:border-box">
+          <div style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);display:flex;align-items:center;justify-content:center;color:#1C1633"><svg width="20" height="20" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></div>
+          <div style="margin-top:14px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:32px;letter-spacing:-0.02em;color:#1C1633;line-height:1.05">settings</div>
+          <div style="margin-top:26px;font-size:13px;font-weight:600;color:#6E6787">your plan</div>
+          <div style="margin-top:10px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:16px">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div style="font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:20px;letter-spacing:-0.02em;color:#1C1633">free</div>
+              <div style="height:32px;padding:0 14px;border-radius:999px;background:#E8E4FE;display:flex;align-items:center;font-size:13px;font-weight:600;color:#6D5DF6">see plus</div>
+            </div>
+            <div style="margin-top:8px;font-size:13px;color:#6E6787">14 of 30 entries understood this month</div>
+            <div style="margin-top:10px;height:8px;border-radius:999px;background:rgba(28,22,51,0.08);overflow:hidden"><div style="width:47%;height:100%;border-radius:999px;background:linear-gradient(90deg,#8E7BFF,#5EEAD4)"></div></div>
+            <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(28,22,51,0.08);display:flex;align-items:center;justify-content:space-between">
+              <div style="font-size:13px;font-weight:600;color:#6D5DF6">why we charge?</div>
+              <svg width="16" height="16" viewBox="0 0 24 24" style="fill:none;stroke:#6D5DF6;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="m9 18 6-6-6-6"></path></svg>
+            </div>
+          </div>
+          <div style="margin-top:12px;font-size:13px;color:#6E6787;padding:0 4px;line-height:1.5">capture and your history are free forever — the allowance only covers what echo understands.</div>
+          <div style="margin-top:24px;font-size:13px;font-weight:600;color:#6E6787">appearance</div>
+          <div style="margin-top:10px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:14px 16px;display:flex;align-items:center;justify-content:space-between">
+            <div>
+              <div style="font-size:15px;font-weight:600;color:#1C1633">theme</div>
+              <div style="margin-top:2px;font-size:13px;color:#6E6787">night turns cards to glass</div>
+            </div>
+            <div style="display:flex;gap:6px">
+              <div style="height:36px;padding:0 16px;border-radius:999px;background:#6D5DF6;display:flex;align-items:center;font-size:13px;font-weight:600;color:#FFFFFF">light</div>
+              <div style="height:36px;padding:0 16px;border-radius:999px;background:#E8E4FE;display:flex;align-items:center;font-size:13px;font-weight:600;color:#6D5DF6">night</div>
+            </div>
+          </div>
+        </div>
+        <div style="position:absolute;top:11px;left:50%;transform:translateX(-50%);width:122px;height:35px;border-radius:18px;background:#08070C;z-index:40"></div>
+        <div style="position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:12px 30px 0 38px;box-sizing:border-box;color:#1C1633;z-index:39">
+          <div style="font-size:15px;font-weight:600;letter-spacing:-0.01em">9:41</div>
+          <svg width="67" height="12" viewBox="0 0 67 12" style="display:block"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"></rect><rect x="5" y="5" width="3" height="6" rx="1" fill="currentColor"></rect><rect x="10" y="3" width="3" height="8" rx="1" fill="currentColor"></rect><rect x="15" y="1" width="3" height="10" rx="1" fill="currentColor"></rect><path d="M25.8 4.6a9.4 9.4 0 0 1 12.4 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><path d="M28.2 7.3a6 6 0 0 1 7.6 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><circle cx="32" cy="10" r="1.5" fill="currentColor"></circle><rect x="46" y="1" width="18" height="10" rx="3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1"></rect><rect x="48" y="3" width="11" height="6" rx="1.5" fill="currentColor"></rect><path d="M66 4.5v3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1;stroke-linecap:round"></path></svg>
+        </div>
+        <div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(28,22,51,0.22);z-index:40"></div>
+      </div>
+    </div>
+    <sc-if value="{{ showLabels }}" hint-placeholder-val="{{ true }}"><div style="font-size:12px;letter-spacing:0.05em;color:rgba(255,255,255,0.5)">21 · settings — plan card, free tier with gentle usage</div></sc-if>
+  </div>
+
+  <div data-screen-label="22 why we charge" style="display:flex;flex-direction:column;align-items:center;gap:16px">
+    <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
+      <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#FAF8F4">
+        <div style="position:absolute;top:-90px;left:-70px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(142,123,255,0.26) 0%,rgba(94,234,212,0.12) 55%,rgba(94,234,212,0) 75%);filter:blur(48px)"></div>
+        <div style="position:absolute;inset:0;padding:74px 20px 0;box-sizing:border-box">
+          <div style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);display:flex;align-items:center;justify-content:center;color:#1C1633"><svg width="20" height="20" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></div>
+          <div style="margin-top:14px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:32px;letter-spacing:-0.02em;color:#1C1633;line-height:1.05">settings</div>
+          <div style="margin-top:26px;font-size:13px;font-weight:600;color:#6E6787">your plan</div>
+          <div style="margin-top:10px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:16px">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div style="display:flex;align-items:center;gap:8px">
+                <div style="font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:20px;letter-spacing:-0.02em;color:#1C1633">plus</div>
+                <div style="height:20px;padding:0 8px;border-radius:999px;background:linear-gradient(135deg,rgba(142,123,255,0.30),rgba(94,234,212,0.22));display:flex;align-items:center;font-size:11px;font-weight:700;color:#6D5DF6">active</div>
+              </div>
+              <div style="font-size:13px;color:#6E6787">renews august 26</div>
+            </div>
+            <div style="margin-top:8px;font-size:13px;color:#6E6787">unlimited understanding · weekly reflections</div>
+            <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(28,22,51,0.08);display:flex;align-items:center;gap:16px">
+              <div style="font-size:13px;font-weight:600;color:#6D5DF6">manage</div>
+              <div style="font-size:13px;color:#6E6787">·</div>
+              <div style="font-size:13px;font-weight:600;color:#6D5DF6">restore purchases</div>
+            </div>
+          </div>
+        </div>
+        <div style="position:absolute;inset:0;background:rgba(28,22,51,0.35);z-index:20"></div>
+        <div style="position:absolute;left:0;right:0;bottom:0;border-radius:28px 28px 0 0;background:#FAF8F4;box-shadow:0 -12px 40px rgba(28,22,51,0.10);padding:12px 20px 40px;box-sizing:border-box;z-index:30">
+          <div style="width:40px;height:5px;border-radius:3px;background:rgba(28,22,51,0.15);margin:0 auto"></div>
+          <div style="margin-top:18px;display:flex;align-items:center;justify-content:space-between">
+            <div style="font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:24px;letter-spacing:-0.02em;color:#1C1633">why we charge</div>
+            <div style="width:34px;height:34px;border-radius:50%;background:#EFEBFA;display:flex;align-items:center;justify-content:center;font-size:18px;color:#6E6787">×</div>
+          </div>
+          <div style="margin-top:18px;display:flex;flex-direction:column;gap:16px">
+            <div style="display:flex;gap:12px">
+              <div style="width:40px;height:40px;border-radius:50%;background:#EFEBFA;display:flex;align-items:center;justify-content:center;color:#6D5DF6;flex:none"><svg width="18" height="18" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><path d="M12 19v3"></path></svg></div>
+              <div>
+                <div style="font-size:15px;font-weight:600;color:#1C1633">capturing is free forever</div>
+                <div style="margin-top:2px;font-size:13px;color:#6E6787;line-height:1.45">talking, typing, saving, your whole history — never behind a paywall.</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:12px">
+              <div style="width:40px;height:40px;border-radius:50%;background:#EFEBFA;display:flex;align-items:center;justify-content:center;color:#6D5DF6;flex:none"><svg width="18" height="18" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path></svg></div>
+              <div>
+                <div style="font-size:15px;font-weight:600;color:#1C1633">understanding costs real compute</div>
+                <div style="margin-top:2px;font-size:13px;color:#6E6787;line-height:1.45">every entry echo understands runs on machines we pay for by the minute.</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:12px">
+              <div style="width:40px;height:40px;border-radius:50%;background:#EFEBFA;display:flex;align-items:center;justify-content:center;color:#6D5DF6;flex:none"><svg width="18" height="18" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg></div>
+              <div>
+                <div style="font-size:15px;font-weight:600;color:#1C1633">plus is what pays for it</div>
+                <div style="margin-top:2px;font-size:13px;color:#6E6787;line-height:1.45">for the compute, and for the people building this.</div>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:20px;text-align:center;font-size:13px;color:#6E6787">no ads, ever. your words are never sold.</div>
+        </div>
+        <div style="position:absolute;top:11px;left:50%;transform:translateX(-50%);width:122px;height:35px;border-radius:18px;background:#08070C;z-index:40"></div>
+        <div style="position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:12px 30px 0 38px;box-sizing:border-box;color:#1C1633;z-index:39">
+          <div style="font-size:15px;font-weight:600;letter-spacing:-0.01em">9:41</div>
+          <svg width="67" height="12" viewBox="0 0 67 12" style="display:block"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"></rect><rect x="5" y="5" width="3" height="6" rx="1" fill="currentColor"></rect><rect x="10" y="3" width="3" height="8" rx="1" fill="currentColor"></rect><rect x="15" y="1" width="3" height="10" rx="1" fill="currentColor"></rect><path d="M25.8 4.6a9.4 9.4 0 0 1 12.4 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><path d="M28.2 7.3a6 6 0 0 1 7.6 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><circle cx="32" cy="10" r="1.5" fill="currentColor"></circle><rect x="46" y="1" width="18" height="10" rx="3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1"></rect><rect x="48" y="3" width="11" height="6" rx="1.5" fill="currentColor"></rect><path d="M66 4.5v3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1;stroke-linecap:round"></path></svg>
+        </div>
+        <div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(28,22,51,0.22);z-index:40"></div>
+      </div>
+    </div>
+    <sc-if value="{{ showLabels }}" hint-placeholder-val="{{ true }}"><div style="font-size:12px;letter-spacing:0.05em;color:rgba(255,255,255,0.5)">22 · why we charge — sheet over the plus plan card</div></sc-if>
+  </div>
+
+</div>
+<!-- fourth pass: echo in the dynamic island (live activity, minimal presentation). the home screen is OS chrome drawn in palette neutrals (stage wallpaper, #221B3F icon squares), not product UI. the orb is the one EchoOrb geometry at micro scale, docked in the island's trailing lobe per the reference placement (dashed ring = placement annotation, not UI). breathe 4s; long-press expands to orb + one lowercase action; tap launches with a single ring bloom handing off to the in-app echo. no faces, no copy beyond one word in the island, no confetti. -->
+<div style="padding:0 8px;margin-top:28px;font-size:12px;letter-spacing:0.04em;color:rgba(255,255,255,0.45)">fourth pass · echo in the dynamic island — home screen</div>
+<div style="display:flex;flex-wrap:wrap;gap:84px 60px;justify-content:center;align-items:flex-start;margin:28px 0 64px">
+
+  <div data-screen-label="14 island — idle" style="display:flex;flex-direction:column;align-items:center;gap:16px">
+    <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
+      <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#17132B">
+        <div style="position:absolute;top:-70px;left:50%;transform:translateX(-50%);width:300px;height:190px;border-radius:50%;background:radial-gradient(circle,rgba(142,123,255,0.15) 0%,rgba(94,234,212,0.05) 55%,rgba(94,234,212,0) 75%);filter:blur(18px)"></div>
+        <div style="position:absolute;inset:0">
+          <div style="margin-top:120px;display:grid;grid-template-columns:repeat(4,62px);justify-content:space-between;row-gap:22px;padding:0 27px">
+            <sc-for list="{{ homeGrid }}" as="i" hint-placeholder-count="8">
+              <div style="display:flex;flex-direction:column;align-items:center;gap:8px"><div style="width:62px;height:62px;border-radius:15px;background:#221B3F;border:1px solid rgba(255,255,255,0.05)"></div><div style="width:36px;height:5px;border-radius:3px;background:rgba(244,241,255,0.16)"></div></div>
+            </sc-for>
+          </div>
+          <div style="position:absolute;bottom:24px;left:12px;right:12px;height:96px;border-radius:34px;background:rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-evenly">
+            <div style="width:62px;height:62px;border-radius:15px;background:#221B3F;border:1px solid rgba(255,255,255,0.05)"></div>
+            <div style="width:62px;height:62px;border-radius:15px;background:#221B3F;border:1px solid rgba(255,255,255,0.05)"></div>
+            <div style="width:62px;height:62px;border-radius:15px;background:#221B3F;border:1px solid rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center">
+              <div style="position:relative;width:30px;height:30px">
+                <div style="position:absolute;inset:0;border-radius:50%;border:1px solid rgba(94,234,212,0.28)"></div>
+                <div style="position:absolute;inset:18%;border-radius:50%;border:1px solid rgba(142,123,255,0.5)"></div>
+                <div style="position:absolute;inset:34%;border-radius:50%;background:radial-gradient(circle at 50% 42%,#8E7BFF 0%,#8E7BFF 38%,#5EEAD4 100%);box-shadow:0 0 12px rgba(109,93,246,0.55)"></div>
+              </div>
+            </div>
+            <div style="width:62px;height:62px;border-radius:15px;background:#221B3F;border:1px solid rgba(255,255,255,0.05)"></div>
+          </div>
+        </div>
+        <div style="position:absolute;top:-54px;left:50%;transform:translateX(-50%);width:252px;height:196px;border:1.5px dashed rgba(244,241,255,0.28);border-radius:50%;z-index:45"></div>
+        <div style="position:absolute;top:11px;left:50%;transform:translateX(-50%);width:150px;height:35px;border-radius:18px;background:#08070C;z-index:40;display:flex;align-items:center;justify-content:flex-end;padding:0 7px;box-sizing:border-box">
+          <div style="position:relative;width:22px;height:22px;animation:echo-breathe 4s ease-in-out infinite">
+            <div style="position:absolute;inset:-60%;border-radius:50%;background:radial-gradient(circle,rgba(142,123,255,0.32) 0%,rgba(94,234,212,0.10) 55%,rgba(94,234,212,0) 72%)"></div>
+            <div style="position:absolute;inset:0;border-radius:50%;border:1px solid rgba(94,234,212,0.30)"></div>
+            <div style="position:absolute;inset:18%;border-radius:50%;border:1px solid rgba(142,123,255,0.5)"></div>
+            <div style="position:absolute;inset:34%;border-radius:50%;background:radial-gradient(circle at 50% 42%,#8E7BFF 0%,#8E7BFF 38%,#5EEAD4 100%);box-shadow:0 0 12px rgba(109,93,246,0.6)"></div>
+          </div>
+        </div>
+        <div style="position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:12px 30px 0 38px;box-sizing:border-box;color:#F4F1FF;z-index:39">
+          <div style="font-size:15px;font-weight:600;letter-spacing:-0.01em">9:41</div>
+          <svg width="67" height="12" viewBox="0 0 67 12" style="display:block"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"></rect><rect x="5" y="5" width="3" height="6" rx="1" fill="currentColor"></rect><rect x="10" y="3" width="3" height="8" rx="1" fill="currentColor"></rect><rect x="15" y="1" width="3" height="10" rx="1" fill="currentColor"></rect><path d="M25.8 4.6a9.4 9.4 0 0 1 12.4 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><path d="M28.2 7.3a6 6 0 0 1 7.6 0" style="fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round"></path><circle cx="32" cy="10" r="1.5" fill="currentColor"></circle><rect x="46" y="1" width="18" height="10" rx="3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1"></rect><rect x="48" y="3" width="11" height="6" rx="1.5" fill="currentColor"></rect><path d="M66 4.5v3" style="fill:none;stroke:currentColor;stroke-opacity:0.4;stroke-width:1;stroke-linecap:round"></path></svg>
+        </div>
+        <div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(244,241,255,0.32);z-index:40"></div>
+      </div>
+    </div>
+    <sc-if value="{{ showLabels }}" hint-placeholder-val="{{ true }}"><div style="font-size:12px;letter-spacing:0.05em;color:rgba(255,255,255,0.5)">14 · island — idle · echo docked in the trailing lobe</div></sc-if>
+  </div>
+
+  <div data-screen-label="15 island — expanded" style="display:flex;flex-direction:column;align-items:center;gap:16px">
+    <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
+      <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#17132B">
+        <div style="position:absolute;inset:0;filter:blur(7px)">
+          <div style="margin-top:120px;display:grid;grid-template-columns:repeat(4,62px);justify-content:space-between;row-gap:22px;padding:0 27px">
+            <sc-for list="{{ homeGrid }}" as="i" hint-placeholder-count="8">
+              <div style="display:flex;flex-direction:column;align-items:center;gap:8px"><div style="width:62px;height:62px;border-radius:15px;background:#221B3F;border:1px solid rgba(255,255,255,0.05)"></div><div style="width:36px;height:5px;border-radius:3px;background:rgba(244,241,255,0.16)"></div></div>
+            </sc-for>
+          </div>
+          <div style="position:absolute;bottom:24px;left:12px;right:12px;height:96px;border-radius:34px;background:rgba(255,255,255,0.06)"></div>
+        </div>
+        <div style="position:absolute;inset:0;background:rgba(11,10,15,0.5)"></div>
+        <div style="position:absolute;top:11px;left:12px;right:12px;height:124px;border-radius:38px;background:#08070C;box-shadow:0 24px 60px rgba(0,0,0,0.55);z-index:41;display:flex;align-items:center;gap:16px;padding:0 26px;box-sizing:border-box">
+          <div style="position:relative;width:52px;height:52px;animation:echo-breathe 4s ease-in-out infinite">
+            <div style="position:absolute;inset:-46%;border-radius:50%;background:radial-gradient(circle,rgba(109,93,246,0.36) 0%,rgba(94,234,212,0.10) 52%,rgba(94,234,212,0) 70%)"></div>
+            <div style="position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(94,234,212,0.22)"></div>
+            <div style="position:absolute;inset:16%;border-radius:50%;border:1.5px solid rgba(142,123,255,0.42)"></div>
+            <div style="position:absolute;inset:32%;border-radius:50%;background:radial-gradient(circle at 50% 42%,#8E7BFF 0%,#8E7BFF 38%,#5EEAD4 100%);box-shadow:0 0 22px rgba(109,93,246,0.5)"></div>
+          </div>
+          <div style="flex:1"></div>
+          <div style="height:44px;padding:0 30px;border-radius:999px;background:#6D5DF6;box-shadow:0 8px 20px rgba(109,93,246,0.24);display:flex;align-items:center;font-size:15px;font-weight:600;color:#FFFFFF">talk</div>
+        </div>
+        <div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(244,241,255,0.32);z-index:40"></div>
+      </div>
+    </div>
+    <sc-if value="{{ showLabels }}" hint-placeholder-val="{{ true }}"><div style="font-size:12px;letter-spacing:0.05em;color:rgba(255,255,255,0.5)">15 · long press — island expands · one action</div></sc-if>
+  </div>
+
+  <div data-screen-label="16 island — launch" style="display:flex;flex-direction:column;align-items:center;gap:16px">
+    <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
+      <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#17132B">
+        <div style="position:absolute;inset:0;filter:blur(10px)">
+          <div style="margin-top:120px;display:grid;grid-template-columns:repeat(4,62px);justify-content:space-between;row-gap:22px;padding:0 27px">
+            <sc-for list="{{ homeGrid }}" as="i" hint-placeholder-count="8">
+              <div style="display:flex;flex-direction:column;align-items:center;gap:8px"><div style="width:62px;height:62px;border-radius:15px;background:#221B3F;border:1px solid rgba(255,255,255,0.05)"></div><div style="width:36px;height:5px;border-radius:3px;background:rgba(244,241,255,0.16)"></div></div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="position:absolute;inset:0;background:rgba(11,10,15,0.6)"></div>
+        <div style="position:absolute;inset:0;transform:scale(0.93) translateY(16px);transform-origin:50% 34%;border-radius:44px;overflow:hidden;background:#FAF8F4;box-shadow:0 30px 80px rgba(0,0,0,0.55)">
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;padding-top:64px;box-sizing:border-box">
+            <div style="padding:0 20px;display:flex;align-items:flex-start;justify-content:space-between">
+              <div>
+                <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:#6E6787">SUNDAY · JULY 26</div>
+                <div style="margin-top:6px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:40px;letter-spacing:-0.02em;color:#1C1633;line-height:1.05">today</div>
+              </div>
+              <div style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);box-shadow:0 12px 32px rgba(28,22,51,0.06);display:flex;align-items:center;justify-content:center;flex:none">
+                <div style="position:relative;width:26px;height:26px">
+                  <div style="position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(94,234,212,0.35)"></div>
+                  <div style="position:absolute;inset:24%;border-radius:50%;background:radial-gradient(circle at 50% 42%,#5EEAD4 0%,#5EEAD4 55%,rgba(94,234,212,0) 100%);box-shadow:0 0 10px rgba(94,234,212,0.5)"></div>
+                </div>
+              </div>
+            </div>
+            <div style="flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 40px">
+              <div style="position:relative;width:72px;height:72px;animation:echo-breathe 4s ease-in-out infinite">
+                <div style="position:absolute;inset:-40%;border-radius:50%;background:radial-gradient(circle,rgba(109,93,246,0.22) 0%,rgba(94,234,212,0.08) 52%,rgba(94,234,212,0) 70%)"></div>
+                <div style="position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(142,123,255,0.30)"></div>
+                <div style="position:absolute;inset:16%;border-radius:50%;border:1.5px solid rgba(142,123,255,0.48)"></div>
+                <div style="position:absolute;inset:32%;border-radius:50%;background:radial-gradient(circle at 50% 42%,#8E7BFF 0%,#8E7BFF 38%,#5EEAD4 100%);box-shadow:0 0 24px rgba(109,93,246,0.45)"></div>
+              </div>
+              <div style="margin-top:18px;font-size:17px;color:#6E6787">what's on your mind?</div>
+            </div>
+            <div style="padding:0 12px 44px;display:flex;align-items:flex-end;gap:8px">
+              <div style="flex:1;min-height:44px;box-sizing:border-box;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:18px;padding:11px 14px;font-size:17px;line-height:1.45;color:#6E6787">or type it here</div>
+              <div style="width:44px;height:44px;border-radius:50%;background:#E8E4FE;display:flex;align-items:center;justify-content:center;color:#6D5DF6;flex:none"><svg width="20" height="20" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><path d="M12 19v3"></path></svg></div>
+              <div style="width:44px;height:44px;border-radius:50%;background:#6D5DF6;box-shadow:0 8px 20px rgba(109,93,246,0.24);display:flex;align-items:center;justify-content:center;color:#F4F1FF;flex:none;opacity:0.38"><svg width="20" height="20" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg></div>
+            </div>
+          </div>
+        </div>
+        <div style="position:absolute;top:11px;left:50%;transform:translateX(-50%);width:122px;height:35px;border-radius:18px;background:#08070C;z-index:40"></div>
+        <div style="position:absolute;top:13px;left:50%;transform:translateX(-50%);width:30px;height:30px;border-radius:50%;border:1.5px solid rgba(142,123,255,0.55);animation:echo-ripple 1.6s ease-out infinite;z-index:41"></div>
+        <div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(28,22,51,0.22);z-index:40"></div>
+      </div>
+    </div>
+    <sc-if value="{{ showLabels }}" hint-placeholder-val="{{ true }}"><div style="font-size:12px;letter-spacing:0.05em;color:rgba(255,255,255,0.5)">16 · tap — launch · handoff to the in-app echo</div></sc-if>
+  </div>
+
+</div>
 <div style="padding:0 8px;margin-top:28px;font-size:12px;letter-spacing:0.04em;color:rgba(255,255,255,0.45)">third pass · log in · sign up — night stage</div>
 <div style="display:flex;flex-wrap:wrap;gap:84px 60px;justify-content:center;align-items:flex-start;margin-top:28px">
 
@@ -177,7 +608,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
               <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:#6E6787">SUNDAY · JULY 26</div>
               <div style="margin-top:6px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:40px;letter-spacing:-0.02em;color:#1C1633;line-height:1.05">today</div>
             </div>
-            <div style="width:44px;height:44px;border-radius:50%;background:#FFFFFF;border:1px solid #E5E0F2;box-shadow:0 12px 32px rgba(28,22,51,0.06);display:flex;align-items:center;justify-content:center;flex:none">
+            <div style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);box-shadow:0 12px 32px rgba(28,22,51,0.06);display:flex;align-items:center;justify-content:center;flex:none">
               <div style="position:relative;width:26px;height:26px">
                 <div style="position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(94,234,212,0.35)"></div>
                 <div style="position:absolute;inset:24%;border-radius:50%;background:radial-gradient(circle at 50% 42%,#5EEAD4 0%,#5EEAD4 55%,rgba(94,234,212,0) 100%);box-shadow:0 0 10px rgba(94,234,212,0.5)"></div>
@@ -194,7 +625,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
             <div style="margin-top:18px;font-size:17px;color:#6E6787">what's on your mind?</div>
           </div>
           <div style="padding:0 12px 10px;display:flex;align-items:flex-end;gap:8px">
-            <div style="flex:1;min-height:44px;box-sizing:border-box;background:#FFFFFF;border:1px solid #E5E0F2;border-radius:18px;padding:11px 14px;font-size:17px;line-height:1.45;color:#1C1633;text-wrap:pretty">Skipped the run today — knees needed a break, but the stretching still happened<span style="display:inline-block;width:2px;height:19px;background:#6D5DF6;vertical-align:-3px;margin-left:3px;animation:caret-blink 1.2s infinite"></span></div>
+            <div style="flex:1;min-height:44px;box-sizing:border-box;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:18px;padding:11px 14px;font-size:17px;line-height:1.45;color:#1C1633;text-wrap:pretty">Skipped the run today — knees needed a break, but the stretching still happened<span style="display:inline-block;width:2px;height:19px;background:#6D5DF6;vertical-align:-3px;margin-left:3px;animation:caret-blink 1.2s infinite"></span></div>
             <div style="width:44px;height:44px;border-radius:50%;background:#E8E4FE;display:flex;align-items:center;justify-content:center;color:#6D5DF6;flex:none"><svg width="20" height="20" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><path d="M12 19v3"></path></svg></div>
             <div style="width:44px;height:44px;border-radius:50%;background:#6D5DF6;box-shadow:0 8px 20px rgba(109,93,246,0.24);display:flex;align-items:center;justify-content:center;color:#F4F1FF;flex:none"><svg width="20" height="20" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg></div>
           </div>
@@ -227,8 +658,8 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
   <div data-screen-label="08 profile" style="display:flex;flex-direction:column;align-items:center;gap:16px">
     <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
       <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#FAF8F4">
-        <div style="position:absolute;inset:0;padding:74px 20px 0;box-sizing:border-box">
-          <div style="width:44px;height:44px;border-radius:50%;background:#FFFFFF;border:1px solid #E5E0F2;display:flex;align-items:center;justify-content:center;color:#1C1633"><svg width="20" height="20" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></div>
+        <div style="position:absolute;top:-90px;left:-70px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(142,123,255,0.26) 0%,rgba(94,234,212,0.12) 55%,rgba(94,234,212,0) 75%);filter:blur(48px)"></div><div style="position:absolute;bottom:60px;right:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(94,234,212,0.20) 0%,rgba(142,123,255,0.10) 55%,rgba(142,123,255,0) 75%);filter:blur(48px)"></div><div style="position:absolute;inset:0;padding:74px 20px 0;box-sizing:border-box">
+          <div style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);display:flex;align-items:center;justify-content:center;color:#1C1633"><svg width="20" height="20" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></div>
           <div style="margin-top:14px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:32px;letter-spacing:-0.02em;color:#1C1633;line-height:1.05">profile</div>
           <div style="margin-top:26px;display:flex;flex-direction:column;align-items:center">
             <div style="position:relative;width:96px;height:96px;animation:echo-breathe 4s ease-in-out infinite">
@@ -249,10 +680,10 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
             <div style="position:relative;width:48px;height:48px"><div style="position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(255,201,120,0.4)"></div><div style="position:absolute;inset:26%;border-radius:50%;background:radial-gradient(circle at 50% 42%,#FFC978 0%,#FFC978 52%,rgba(255,201,120,0) 100%);box-shadow:0 0 14px rgba(255,201,120,0.5)"></div></div>
             <div style="position:relative;width:48px;height:48px"><div style="position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(255,158,125,0.4)"></div><div style="position:absolute;inset:26%;border-radius:50%;background:radial-gradient(circle at 50% 42%,#FF9E7D 0%,#FF9E7D 52%,rgba(255,158,125,0) 100%);box-shadow:0 0 14px rgba(255,158,125,0.5)"></div></div>
           </div>
-          <div style="margin-top:30px;background:#FFFFFF;border:1px solid #E5E0F2;border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06)">
+          <div style="margin-top:30px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06)">
             <div style="height:54px;padding:0 16px;display:flex;align-items:center;justify-content:space-between"><div style="font-size:15px;font-weight:600;color:#1C1633">name</div><div style="font-size:15px;color:#6E6787">maya rivera</div></div>
-            <div style="height:54px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #E5E0F2"><div style="font-size:15px;font-weight:600;color:#1C1633">email</div><div style="font-size:15px;color:#6E6787">maya@postbox.co</div></div>
-            <div style="height:54px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #E5E0F2"><div style="font-size:15px;font-weight:600;color:#1C1633">settings</div><svg width="18" height="18" viewBox="0 0 24 24" style="fill:none;stroke:#6E6787;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="m9 18 6-6-6-6"></path></svg></div>
+            <div style="height:54px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(28,22,51,0.08)"><div style="font-size:15px;font-weight:600;color:#1C1633">email</div><div style="font-size:15px;color:#6E6787">maya@postbox.co</div></div>
+            <div style="height:54px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(28,22,51,0.08)"><div style="font-size:15px;font-weight:600;color:#1C1633">settings</div><svg width="18" height="18" viewBox="0 0 24 24" style="fill:none;stroke:#6E6787;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="m9 18 6-6-6-6"></path></svg></div>
           </div>
           <div style="margin-top:16px;height:44px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;color:#F87171">sign out</div>
         </div>
@@ -270,11 +701,11 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
   <div data-screen-label="09 settings" style="display:flex;flex-direction:column;align-items:center;gap:16px">
     <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
       <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#FAF8F4">
-        <div style="position:absolute;inset:0;padding:74px 20px 0;box-sizing:border-box">
-          <div style="width:44px;height:44px;border-radius:50%;background:#FFFFFF;border:1px solid #E5E0F2;display:flex;align-items:center;justify-content:center;color:#1C1633"><svg width="20" height="20" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></div>
+        <div style="position:absolute;top:-90px;left:-70px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(142,123,255,0.26) 0%,rgba(94,234,212,0.12) 55%,rgba(94,234,212,0) 75%);filter:blur(48px)"></div><div style="position:absolute;bottom:60px;right:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(94,234,212,0.20) 0%,rgba(142,123,255,0.10) 55%,rgba(142,123,255,0) 75%);filter:blur(48px)"></div><div style="position:absolute;inset:0;padding:74px 20px 0;box-sizing:border-box">
+          <div style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);display:flex;align-items:center;justify-content:center;color:#1C1633"><svg width="20" height="20" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></div>
           <div style="margin-top:14px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:32px;letter-spacing:-0.02em;color:#1C1633;line-height:1.05">settings</div>
           <div style="margin-top:26px;font-size:13px;font-weight:600;color:#6E6787">appearance</div>
-          <div style="margin-top:10px;background:#FFFFFF;border:1px solid #E5E0F2;border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:14px 16px;display:flex;align-items:center;justify-content:space-between">
+          <div style="margin-top:10px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:14px 16px;display:flex;align-items:center;justify-content:space-between">
             <div>
               <div style="font-size:15px;font-weight:600;color:#1C1633">theme</div>
               <div style="margin-top:2px;font-size:13px;color:#6E6787">night turns cards to glass</div>
@@ -285,7 +716,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
             </div>
           </div>
           <div style="margin-top:24px;font-size:13px;font-weight:600;color:#6E6787">talk</div>
-          <div style="margin-top:10px;background:#FFFFFF;border:1px solid #E5E0F2;border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06)">
+          <div style="margin-top:10px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06)">
             <div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between">
               <div>
                 <div style="font-size:15px;font-weight:600;color:#1C1633">open to talk on launch</div>
@@ -293,14 +724,14 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
               </div>
               <div style="position:relative;width:46px;height:28px;border-radius:999px;background:#6D5DF6;flex:none"><div style="position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;background:#FFFFFF"></div></div>
             </div>
-            <div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #E5E0F2">
+            <div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(28,22,51,0.08)">
               <div>
                 <div style="font-size:15px;font-weight:600;color:#1C1633">typing fallback</div>
                 <div style="margin-top:2px;font-size:13px;color:#6E6787">keep the keyboard on the talk screen</div>
               </div>
               <div style="position:relative;width:46px;height:28px;border-radius:999px;background:#6D5DF6;flex:none"><div style="position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;background:#FFFFFF"></div></div>
             </div>
-            <div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #E5E0F2">
+            <div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(28,22,51,0.08)">
               <div>
                 <div style="font-size:15px;font-weight:600;color:#1C1633">haptics</div>
                 <div style="margin-top:2px;font-size:13px;color:#6E6787">a light tick on record start and stop</div>
@@ -383,7 +814,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
     <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
       <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#17132B">
         <div style="position:absolute;top:-40px;right:-70px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle at 40% 40%,rgba(142,123,255,0.30) 0%,rgba(94,234,212,0.12) 60%,rgba(94,234,212,0) 78%);filter:blur(48px)"></div>
-        <div style="position:absolute;inset:0;padding:74px 20px 0;box-sizing:border-box">
+        <div style="position:absolute;top:-90px;left:-70px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(142,123,255,0.26) 0%,rgba(94,234,212,0.12) 55%,rgba(94,234,212,0) 75%);filter:blur(48px)"></div><div style="position:absolute;bottom:60px;right:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(94,234,212,0.20) 0%,rgba(142,123,255,0.10) 55%,rgba(142,123,255,0) 75%);filter:blur(48px)"></div><div style="position:absolute;inset:0;padding:74px 20px 0;box-sizing:border-box">
           <div style="font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:32px;letter-spacing:-0.02em;color:#F4F1FF;line-height:1.05">timeline</div>
           <div style="margin-top:16px;height:40px;display:flex;align-items:center;gap:3px">
             <sc-for list="{{ waveNight }}" as="b" hint-placeholder-count="40">
@@ -477,7 +908,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
               <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:#6E6787">SUNDAY · JULY 26</div>
               <div style="margin-top:6px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:40px;letter-spacing:-0.02em;color:#1C1633;line-height:1.05">today</div>
             </div>
-            <div style="width:44px;height:44px;border-radius:50%;background:#FFFFFF;border:1px solid #E5E0F2;box-shadow:0 12px 32px rgba(28,22,51,0.06);display:flex;align-items:center;justify-content:center;flex:none">
+            <div style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);box-shadow:0 12px 32px rgba(28,22,51,0.06);display:flex;align-items:center;justify-content:center;flex:none">
               <div style="position:relative;width:26px;height:26px">
                 <div style="position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(94,234,212,0.35)"></div>
                 <div style="position:absolute;inset:24%;border-radius:50%;background:radial-gradient(circle at 50% 42%,#5EEAD4 0%,#5EEAD4 55%,rgba(94,234,212,0) 100%);box-shadow:0 0 10px rgba(94,234,212,0.5)"></div>
@@ -486,8 +917,8 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
           </div>
           <div style="margin-top:24px;font-size:13px;font-weight:600;color:#6E6787">logged today</div>
           <div style="margin-top:10px;display:flex;gap:8px">
-            <div style="display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px;border-radius:999px;background:#FFFFFF;border:1px solid #E5E0F2;font-size:14px;font-weight:600;color:#6E6787">workout <svg width="14" height="14" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M20 6 9 17l-5-5"></path></svg></div>
-            <div style="display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px;border-radius:999px;background:#FFFFFF;border:1px solid #E5E0F2;font-size:14px;font-weight:600;color:#6E6787"><svg width="14" height="14" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7Z"></path></svg> water · 3 glasses</div>
+            <div style="display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);font-size:14px;font-weight:600;color:#6E6787">workout <svg width="14" height="14" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M20 6 9 17l-5-5"></path></svg></div>
+            <div style="display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);font-size:14px;font-weight:600;color:#6E6787"><svg width="14" height="14" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7Z"></path></svg> water · 3 glasses</div>
           </div>
           <div style="margin-top:22px;margin-bottom:124px;flex:1;min-height:0;border-radius:32px;background:#17132B;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:0 24px 24px;box-sizing:border-box">
             <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% -12%,rgba(94,234,212,0.11),rgba(94,234,212,0) 55%)"></div>
@@ -510,7 +941,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
             </div>
           </div>
         </div>
-        <div style="position:absolute;left:20px;right:20px;bottom:46px;height:62px;border-radius:999px;background:#FFFFFF;border:1px solid #E5E0F2;box-shadow:0 12px 32px rgba(28,22,51,0.10);display:flex;align-items:center;gap:2px;padding:0 7px;box-sizing:border-box;z-index:30">
+        <div style="position:absolute;left:20px;right:20px;bottom:46px;height:62px;border-radius:999px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);box-shadow:0 12px 32px rgba(28,22,51,0.10);display:flex;align-items:center;gap:2px;padding:0 7px;box-sizing:border-box;z-index:30">
           <div style="height:48px;padding:0 26px;border-radius:999px;background:#6D5DF6;display:flex;align-items:center;gap:8px;color:#FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><path d="M12 19v3"></path></svg><div style="font-size:14px;font-weight:600">talk</div></div>
           <div style="flex:1;height:48px;display:flex;align-items:center;justify-content:center;color:#6E6787"><svg width="22" height="22" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M3 10h18"></path><path d="M8 14h.01"></path><path d="M12 14h.01"></path><path d="M16 14h.01"></path><path d="M8 18h.01"></path><path d="M12 18h.01"></path></svg></div>
           <div style="flex:1;height:48px;display:flex;align-items:center;justify-content:center;color:#6E6787"><svg width="22" height="22" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M22 7 13.5 15.5 8.5 10.5 2 17"></path><path d="M16 7h6v6"></path></svg></div>
@@ -581,7 +1012,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
           <div style="margin-top:20px;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#6E6787">TODAY · 8:14 AM</div>
           <div style="margin-top:6px;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:26px;letter-spacing:-0.02em;color:#1C1633">here's what we heard</div>
           <div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">
-            <div style="display:flex;align-items:center;gap:12px;background:#FFFFFF;border:1px solid #E5E0F2;border-radius:18px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:12px 14px">
+            <div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:18px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:12px 14px">
               <div style="width:40px;height:40px;border-radius:50%;background:#EFEBFA;display:flex;align-items:center;justify-content:center;color:#6D5DF6;flex:none"><svg width="18" height="18" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"></path><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"></path><path d="M16 17h4"></path><path d="M4 13h4"></path></svg></div>
               <div style="flex:1;min-width:0">
                 <div style="font-size:12px;font-weight:600;color:#6E6787">workout</div>
@@ -589,7 +1020,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
               </div>
               <div style="height:44px;display:flex;align-items:center;padding:0 4px;font-size:13px;font-weight:600;color:#6D5DF6">edit</div>
             </div>
-            <div style="display:flex;align-items:center;gap:12px;background:#FFFFFF;border:1px solid #E5E0F2;border-radius:18px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:12px 14px">
+            <div style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:18px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:12px 14px">
               <div style="width:40px;height:40px;border-radius:50%;background:#EFEBFA;display:flex;align-items:center;justify-content:center;color:#6D5DF6;flex:none"><svg width="18" height="18" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7Z"></path></svg></div>
               <div style="flex:1;min-width:0">
                 <div style="font-size:12px;font-weight:600;color:#6E6787">water</div>
@@ -607,7 +1038,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
             <div style="width:26px;height:26px;border-radius:50%;background:#FF9E7D;opacity:0.25"></div>
             <div style="margin-left:auto;font-size:13px;color:#6E6787">drained · proud</div>
           </div>
-          <div style="margin-top:18px;background:#FFFFFF;border:1px solid #E5E0F2;border-radius:18px;padding:16px;font-size:17px;line-height:1.55;color:#1C1633;text-wrap:pretty">Got a 30-minute run in this morning and kept up with water — five glasses. Feeling kind of drained, but honestly proud of myself.<span style="display:inline-block;width:2px;height:19px;background:#6D5DF6;vertical-align:-3px;margin-left:3px;animation:caret-blink 1.2s infinite"></span></div>
+          <div style="margin-top:18px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:18px;padding:16px;font-size:17px;line-height:1.55;color:#1C1633;text-wrap:pretty">Got a 30-minute run in this morning and kept up with water — five glasses. Feeling kind of drained, but honestly proud of myself.<span style="display:inline-block;width:2px;height:19px;background:#6D5DF6;vertical-align:-3px;margin-left:3px;animation:caret-blink 1.2s infinite"></span></div>
           <div style="flex:1"></div>
           <div style="height:56px;border-radius:999px;background:#6D5DF6;box-shadow:0 8px 20px rgba(109,93,246,0.24);display:flex;align-items:center;justify-content:center;font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:700;font-size:16px;letter-spacing:-0.01em;color:#F4F1FF;flex:none">save to today</div>
           <div style="margin:4px 0 14px;height:44px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;color:#F87171;flex:none">discard</div>
@@ -626,7 +1057,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
   <div data-screen-label="05 timeline" style="display:flex;flex-direction:column;align-items:center;gap:16px">
     <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
       <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#FAF8F4">
-        <div style="position:absolute;inset:0;padding:74px 20px 0;box-sizing:border-box">
+        <div style="position:absolute;top:-90px;left:-70px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(142,123,255,0.26) 0%,rgba(94,234,212,0.12) 55%,rgba(94,234,212,0) 75%);filter:blur(48px)"></div><div style="position:absolute;bottom:60px;right:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(94,234,212,0.20) 0%,rgba(142,123,255,0.10) 55%,rgba(142,123,255,0) 75%);filter:blur(48px)"></div><div style="position:absolute;inset:0;padding:74px 20px 0;box-sizing:border-box">
           <div style="font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:32px;letter-spacing:-0.02em;color:#1C1633;line-height:1.05">timeline</div>
           <div style="margin-top:16px;height:40px;display:flex;align-items:center;gap:3px">
             <sc-for list="{{ waveLight }}" as="b" hint-placeholder-count="40">
@@ -634,7 +1065,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
             </sc-for>
           </div>
           <div style="margin-top:26px;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#6E6787">TODAY</div>
-          <div style="margin-top:10px;background:#FFFFFF;border:1px solid #E5E0F2;border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:16px 16px 14px">
+          <div style="margin-top:10px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:16px 16px 14px">
             <div style="display:flex;align-items:center">
               <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:#6E6787">8:14 AM</div>
               <div style="margin-left:auto;width:10px;height:10px;border-radius:50%;background:#5EEAD4"></div>
@@ -646,7 +1077,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
             </div>
           </div>
           <div style="margin-top:22px;font-size:11px;font-weight:700;letter-spacing:0.12em;color:#6E6787">YESTERDAY</div>
-          <div style="margin-top:10px;background:#FFFFFF;border:1px solid #E5E0F2;border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:16px 16px 14px">
+          <div style="margin-top:10px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:16px 16px 14px">
             <div style="display:flex;align-items:center">
               <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:#6E6787">9:02 PM</div>
               <div style="margin-left:auto;width:10px;height:10px;border-radius:50%;background:#FFC978"></div>
@@ -658,7 +1089,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
             </div>
           </div>
         </div>
-        <div style="position:absolute;left:20px;right:20px;bottom:46px;height:62px;border-radius:999px;background:#FFFFFF;border:1px solid #E5E0F2;box-shadow:0 12px 32px rgba(28,22,51,0.10);display:flex;align-items:center;gap:2px;padding:0 7px;box-sizing:border-box;z-index:30">
+        <div style="position:absolute;left:20px;right:20px;bottom:46px;height:62px;border-radius:999px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);box-shadow:0 12px 32px rgba(28,22,51,0.10);display:flex;align-items:center;gap:2px;padding:0 7px;box-sizing:border-box;z-index:30">
           <div style="flex:1;height:48px;display:flex;align-items:center;justify-content:center;color:#6E6787"><svg width="22" height="22" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><path d="M12 19v3"></path></svg></div>
           <div style="height:48px;padding:0 26px;border-radius:999px;background:#6D5DF6;display:flex;align-items:center;gap:8px;color:#FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M3 10h18"></path><path d="M8 14h.01"></path><path d="M12 14h.01"></path><path d="M16 14h.01"></path><path d="M8 18h.01"></path><path d="M12 18h.01"></path></svg><div style="font-size:14px;font-weight:600">timeline</div></div>
           <div style="flex:1;height:48px;display:flex;align-items:center;justify-content:center;color:#6E6787"><svg width="22" height="22" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M22 7 13.5 15.5 8.5 10.5 2 17"></path><path d="M16 7h6v6"></path></svg></div>
@@ -677,9 +1108,9 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
   <div data-screen-label="06 progress" style="display:flex;flex-direction:column;align-items:center;gap:16px">
     <div style="background:#0B0A0F;border-radius:62px;padding:10px;border:1px solid rgba(255,255,255,0.08);box-shadow:0 40px 90px rgba(0,0,0,0.5)">
       <div style="position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;background:#FAF8F4">
-        <div style="position:absolute;inset:0;padding:74px 20px 0;box-sizing:border-box">
+        <div style="position:absolute;top:-90px;left:-70px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(142,123,255,0.26) 0%,rgba(94,234,212,0.12) 55%,rgba(94,234,212,0) 75%);filter:blur(48px)"></div><div style="position:absolute;bottom:60px;right:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(94,234,212,0.20) 0%,rgba(142,123,255,0.10) 55%,rgba(142,123,255,0) 75%);filter:blur(48px)"></div><div style="position:absolute;inset:0;padding:74px 20px 0;box-sizing:border-box">
           <div style="font-family:'Avenir Next','Avenir','Segoe UI',system-ui,sans-serif;font-weight:800;font-size:32px;letter-spacing:-0.02em;color:#1C1633;line-height:1.05">progress</div>
-          <div style="margin-top:24px;position:relative;overflow:hidden;background:#FFFFFF;border:1px solid #E5E0F2;border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:20px 22px 18px">
+          <div style="margin-top:24px;position:relative;overflow:hidden;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:20px 22px 18px">
             <div style="position:absolute;top:-64px;right:-64px;width:150px;height:150px;border-radius:50%;border:1.5px solid rgba(109,93,246,0.12)"></div>
             <div style="position:absolute;top:-94px;right:-94px;width:210px;height:210px;border-radius:50%;border:1.5px solid rgba(109,93,246,0.08)"></div>
             <div style="position:absolute;top:-124px;right:-124px;width:270px;height:270px;border-radius:50%;border:1.5px solid rgba(109,93,246,0.05)"></div>
@@ -703,7 +1134,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
               <div style="width:12px;text-align:center;font-size:11px;font-weight:700;color:#6D5DF6">s</div>
             </div>
           </div>
-          <div style="margin-top:16px;background:#FFFFFF;border:1px solid #E5E0F2;border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:18px">
+          <div style="margin-top:16px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:18px">
             <div style="font-size:13px;font-weight:600;color:#6E6787">this week</div>
             <div style="margin-top:14px;display:flex;gap:4px;padding-left:106px">
               <div style="width:26px;text-align:center;font-size:11px;color:#6E6787">m</div>
@@ -759,7 +1190,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
               <div style="width:26px;display:flex;justify-content:center"><div style="width:12px;height:12px;border-radius:50%;border:1.5px solid #E5E0F2;box-sizing:border-box"></div></div>
             </div>
           </div>
-          <div style="margin-top:16px;background:#FFFFFF;border:1px solid #E5E0F2;border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:18px 18px 10px">
+          <div style="margin-top:16px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);border-radius:24px;box-shadow:0 12px 32px rgba(28,22,51,0.06);padding:18px 18px 10px">
             <div style="font-size:13px;font-weight:600;color:#6E6787">mood</div>
             <svg width="314" height="88" viewBox="0 0 314 88" style="display:block;margin-top:8px">
               <path d="M152.5 42 C168 38,183 30,199 30 C214.5 30,230 30,245.5 30 C261 30,277 38,292 42" style="fill:none;stroke:#E5E0F2;stroke-width:2;stroke-linecap:round"></path>
@@ -780,7 +1211,7 @@ violations found and fixed during audit — (1) mood trend was first drawn as a 
             </svg>
           </div>
         </div>
-        <div style="position:absolute;left:20px;right:20px;bottom:46px;height:62px;border-radius:999px;background:#FFFFFF;border:1px solid #E5E0F2;box-shadow:0 12px 32px rgba(28,22,51,0.10);display:flex;align-items:center;gap:2px;padding:0 7px;box-sizing:border-box;z-index:30">
+        <div style="position:absolute;left:20px;right:20px;bottom:46px;height:62px;border-radius:999px;background:rgba(255,255,255,0.55);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,0.75);box-shadow:0 12px 32px rgba(28,22,51,0.10);display:flex;align-items:center;gap:2px;padding:0 7px;box-sizing:border-box;z-index:30">
           <div style="flex:1;height:48px;display:flex;align-items:center;justify-content:center;color:#6E6787"><svg width="22" height="22" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><path d="M12 19v3"></path></svg></div>
           <div style="flex:1;height:48px;display:flex;align-items:center;justify-content:center;color:#6E6787"><svg width="22" height="22" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M3 10h18"></path><path d="M8 14h.01"></path><path d="M12 14h.01"></path><path d="M16 14h.01"></path><path d="M8 18h.01"></path><path d="M12 18h.01"></path></svg></div>
           <div style="height:48px;padding:0 26px;border-radius:999px;background:#6D5DF6;display:flex;align-items:center;gap:8px;color:#FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block"><path d="M22 7 13.5 15.5 8.5 10.5 2 17"></path><path d="M16 7h6v6"></path></svg><div style="font-size:14px;font-weight:600">progress</div></div>
@@ -816,6 +1247,7 @@ class Component extends DCLogic {
   renderVals() {
     return {
       showLabels: this.props.showLabels ?? true,
+      homeGrid: Array.from({length: 20}, (_, i) => i),
       showNotes: this.props.showNotes ?? false,
       waveLight: this.makeWave('#E5E0F2', '#6D5DF6'),
       waveNight: this.makeWave('rgba(255,255,255,0.16)', '#8E7BFF')
