@@ -12,11 +12,11 @@ const config: ExpoConfig = {
   userInterfaceStyle: 'light',
   backgroundColor: '#FAF8F4',
   ios: {
-    icon: './assets/expo.icon',
+    icon: './assets/images/icon.png',
   },
   android: {
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: '#17132B',
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',

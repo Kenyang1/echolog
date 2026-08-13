@@ -45,12 +45,14 @@
   "devDependencies": {
     "@types/aes-js": "^3.1.4",
     "@types/react": "~19.1.10",
+    "sharp": "^0.35.3",
     "supabase": "^2.111.0",
     "typescript": "~5.9.2"
   },
   "scripts": {
     "start": "expo start",
     "typecheck": "tsc --noEmit",
+    "icons": "node scripts/generate-icons.mjs",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
