@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Echo splash/brand mark: gradient orb + closed eyes + one quiet ring,
+       transparent background — used on the paper splash screen. -->
+  <defs>
+    <radialGradient id="core" cx="50%" cy="40%" r="75%">
+      <stop offset="0%" stop-color="#8E7BFF"/>
+      <stop offset="45%" stop-color="#7B8FFC"/>
+      <stop offset="100%" stop-color="#5EEAD4"/>
+    </radialGradient>
+  </defs>
+  <circle cx="256" cy="256" r="236" fill="none" stroke="#8E7BFF" stroke-opacity="0.45" stroke-width="10"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#5EEAD4" stroke-opacity="0.5" stroke-width="8"/>
+  <circle cx="256" cy="256" r="150" fill="url(#core)"/>
+  <path d="M 196 246 q 22 20 44 0" fill="none" stroke="#F4F1FF" stroke-width="16" stroke-linecap="round"/>
+  <path d="M 272 246 q 22 20 44 0" fill="none" stroke="#F4F1FF" stroke-width="16" stroke-linecap="round"/>
+</svg>
