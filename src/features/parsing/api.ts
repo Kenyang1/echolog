@@ -1,4 +1,4 @@
-import { FunctionsHttpError } from '@supabase/supabase-js';
+import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
 import { File } from 'expo-file-system';
 
 import { getDeviceTimezone } from '@/lib/dates';
@@ -15,10 +15,20 @@ import {
 export class PipelineError extends Error {
   constructor(
     public step: 'transcribe' | 'parse',
-    message: string
+    message: string,
+    /** True when the request never reached the server — outbox territory. */
+    public network = false
   ) {
     super(message);
   }
+}
+
+/** The request died on the wire (offline, DNS, timeout) rather than at the
+ *  server — these captures go to the outbox instead of an error alert. */
+export function isNetworkFailure(error: unknown): boolean {
+  if (error instanceof PipelineError) return error.network;
+  if (error instanceof FunctionsFetchError) return true;
+  return error instanceof Error && /network request failed|failed to fetch/i.test(error.message);
 }
 
 /** Audio file → transcript, via the transcribe Edge Function. */
@@ -47,7 +57,7 @@ export async function transcribeAudio(uri: string): Promise<string> {
         // unreadable body — fall through to the generic message
       }
     }
-    throw new PipelineError('transcribe', error.message);
+    throw new PipelineError('transcribe', error.message, error instanceof FunctionsFetchError);
   }
 
   const result = transcribeResponseSchema.safeParse(data);
@@ -60,7 +70,12 @@ export async function transcribeAudio(uri: string): Promise<string> {
 /** Transcript → structured entry, via the parse-entry Edge Function.
  *  On a server-side parse failure the words still come back as a
  *  journal-only draft (`degraded: true`) — SPEC §3.3: never block a save. */
-export async function parseTranscript(transcript: string): Promise<{
+export async function parseTranscript(
+  transcript: string,
+  /** When the words were captured — outbox items parsed after a delay must
+   *  resolve "this morning" against capture time, not drain time. */
+  epochMs: number = Date.now()
+): Promise<{
   parsed: ParsedEntry;
   model: string;
   latencyMs: number;
@@ -69,7 +84,7 @@ export async function parseTranscript(transcript: string): Promise<{
   const { data, error } = await supabase.functions.invoke('parse-entry', {
     body: {
       transcript,
-      epochMs: Date.now(),
+      epochMs,
       timezone: getDeviceTimezone(),
     },
   });
@@ -93,7 +108,7 @@ export async function parseTranscript(transcript: string): Promise<{
         // fall through to the thrown error below
       }
     }
-    throw new PipelineError('parse', error.message);
+    throw new PipelineError('parse', error.message, error instanceof FunctionsFetchError);
   }
 
   const result = parseResponseSchema.safeParse(data);

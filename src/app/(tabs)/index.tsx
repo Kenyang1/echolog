@@ -13,7 +13,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth, useIsAnonymous } from '@/features/auth/AuthProvider';
 import { consumeSaveCelebration } from '@/features/entries/celebrate';
 import { todayEntryCount, todaySummaryChips, useEntries } from '@/features/entries/queries';
-import { parseTranscript, PipelineError, transcribeAudio } from '@/features/parsing/api';
+import { enqueueText, enqueueTranscript, enqueueVoice } from '@/features/outbox/outboxStore';
+import { useOutbox } from '@/features/outbox/useOutbox';
+import {
+  isNetworkFailure,
+  parseTranscript,
+  PipelineError,
+  transcribeAudio,
+} from '@/features/parsing/api';
 import { setPendingEntry } from '@/features/parsing/pendingEntry';
 import { consumeRetryDraft } from '@/features/parsing/retryDraft';
 import { journalOnlyEntry } from '@/features/parsing/schema';
@@ -28,6 +35,7 @@ import { colors, controls, fonts, radii, shadows, spacing, type } from '@/theme/
 export default function TalkScreen() {
   const auth = useAuth();
   const { data: entries } = useEntries();
+  const outbox = useOutbox();
   const todayChips = todaySummaryChips(entries);
   const todayNotes = todayEntryCount(entries);
   const [overlayOpen, setOverlayOpen] = useState(false);
@@ -181,6 +189,11 @@ export default function TalkScreen() {
         try {
           await parseAndReview(transcript, 'voice', result.durationMs);
         } catch (e) {
+          if (isNetworkFailure(e)) {
+            await enqueueTranscript(transcript, result.durationMs);
+            Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
+            return;
+          }
           offerParseRecovery(
             transcript,
             'voice',
@@ -189,6 +202,13 @@ export default function TalkScreen() {
           );
         }
       } catch (e) {
+        if (isNetworkFailure(e)) {
+          // Offline: the capture waits in the outbox and processes itself
+          // when the network returns (SPEC edge case 10).
+          await enqueueVoice(result.uri, result.durationMs);
+          Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
+          return;
+        }
         // Transcription failed — the audio file still exists, so retry works.
         Alert.alert(
           t('talk.transcriptionError.title'),
@@ -251,6 +271,22 @@ export default function TalkScreen() {
     setTypeOpen(true);
   }, []);
 
+  const reviewNextOutbox = useCallback(() => {
+    const item = outbox.ready[0];
+    if (!item?.parsed) return;
+    setPendingEntry({
+      transcript: item.transcript ?? item.text ?? '',
+      parsed: item.parsed,
+      model: item.model ?? 'outbox',
+      latencyMs: item.latencyMs ?? 0,
+      durationMs: item.durationMs,
+      capturedAt: item.capturedAt,
+      source: item.kind,
+      outboxId: item.id,
+    });
+    router.push('/review');
+  }, [outbox.ready]);
+
   const handleTypeSubmit = useCallback(
     async (text: string) => {
       if (busyRef.current) return;
@@ -259,6 +295,12 @@ export default function TalkScreen() {
       try {
         await parseAndReview(text, 'text', 0);
       } catch (e) {
+        if (isNetworkFailure(e)) {
+          await enqueueText(text);
+          setTypeClearSignal((n) => n + 1); // the words are safe in the outbox
+          Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
+          return;
+        }
         offerParseRecovery(
           text,
           'text',
@@ -297,6 +339,29 @@ export default function TalkScreen() {
         style={styles.chipScroll}
         contentContainerStyle={styles.chipRow}
       >
+        {outbox.ready.length > 0 ? (
+          <Pressable onPress={reviewNextOutbox}>
+            <Chip
+              tone="tonal"
+              label={t(
+                outbox.ready.length === 1 ? 'outbox.chipReadyOne' : 'outbox.chipReadyMany',
+                { count: outbox.ready.length }
+              )}
+            />
+          </Pressable>
+        ) : null}
+        {outbox.pending.length > 0 ? (
+          <Pressable onPress={outbox.drain}>
+            <Chip
+              label={t(
+                outbox.pending.length === 1
+                  ? 'outbox.chipPendingOne'
+                  : 'outbox.chipPendingMany',
+                { count: outbox.pending.length }
+              )}
+            />
+          </Pressable>
+        ) : null}
         {auth.status === 'unconfigured' ? (
           <Chip label={t('talk.summary.supabaseNotConfigured')} />
         ) : auth.status === 'error' ? (
