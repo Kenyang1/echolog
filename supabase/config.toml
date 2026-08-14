@@ -6,3 +6,6 @@ verify_jwt = true
 
 [functions.parse-entry]
 verify_jwt = true
+
+[functions.weekly-reflection]
+verify_jwt = true

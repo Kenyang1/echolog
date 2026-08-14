@@ -157,7 +157,25 @@
     "startHint": "log anything today to start",
     "buildingHint": "quietly building",
     "thisWeek": "this week",
-    "byHabit": "by habit"
+    "byHabit": "by habit",
+    "moodTrend": {
+      "title": "mood, two weeks",
+      "today": "today",
+      "twoWeeksAgo": "2 weeks ago"
+    },
+    "reflection": {
+      "section": "from echo",
+      "title": "last week",
+      "empty": "echo can look back at last week and notice what it sees.",
+      "cta": "read last week",
+      "notEnough": {
+        "title": "not much to look at yet",
+        "message": "a few more entries and echo will have something real to notice."
+      },
+      "error": {
+        "title": "couldn't write that"
+      }
+    }
   },
   "auth": {
     "converted": {
