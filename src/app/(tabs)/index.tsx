@@ -327,7 +327,7 @@ export default function TalkScreen() {
           <Text style={type.eyebrow}>{eyebrowDate()}</Text>
           <Text style={[type.display1, styles.headline]}>{t('talk.title')}</Text>
         </View>
-        <Pressable style={styles.echoButton} onPress={() => router.push('/settings')}>
+        <Pressable style={styles.echoButton} onPress={() => router.push('/profile')}>
           <MiniEchoMark size={26} />
         </Pressable>
       </View>

@@ -1,24 +1,28 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { GlassSurface } from '@/components/ui/GlassSurface';
 import { colors, controls, fonts, radii, spacing } from '@/theme/tokens';
 
 type Props = { label: string; tone?: 'neutral' | 'tonal' };
 
 export function Chip({ label, tone = 'neutral' }: Props) {
-  const tonal = tone === 'tonal';
+  if (tone === 'tonal') {
+    return (
+      <View style={[styles.chip, styles.chipTonal]}>
+        <Text style={[styles.label, styles.labelTonal]}>{label}</Text>
+      </View>
+    );
+  }
   return (
-    <View style={[styles.chip, tonal && styles.chipTonal]}>
-      <Text style={[styles.label, tonal && styles.labelTonal]}>{label}</Text>
-    </View>
+    <GlassSurface radius={radii.pill} style={styles.chip}>
+      <Text style={styles.label}>{label}</Text>
+    </GlassSurface>
   );
 }
 
 const styles = StyleSheet.create({
   chip: {
     height: controls.chipHeight,
-    backgroundColor: colors.card,
-    borderColor: colors.line,
-    borderWidth: 1,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
     alignSelf: 'flex-start',
@@ -26,6 +30,7 @@ const styles = StyleSheet.create({
   },
   chipTonal: {
     backgroundColor: colors.violetTint,
+    borderWidth: 1,
     borderColor: colors.violetTint,
   },
   label: {

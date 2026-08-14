@@ -177,6 +177,80 @@
       }
     }
   },
+  "profile": {
+    "title": "profile",
+    "noName": "you",
+    "noEmail": "no email on file",
+    "anonymous": "anonymous — this phone only",
+    "since": "with echolog since {{date}}",
+    "statsOne": "{{entries}} entry · {{days}} days of showing up",
+    "statsMany": "{{entries}} entries · {{days}} days of showing up",
+    "echoTint": "echo's tint",
+    "details": "details",
+    "name": "name",
+    "namePlaceholder": "what should we call you?",
+    "email": "email",
+    "saveName": "save name",
+    "saving": "saving…",
+    "saveError": "couldn't save that",
+    "settings": "settings"
+  },
+  "settings": {
+    "title": "settings",
+    "actionFailed": "couldn't do that",
+    "sections": {
+      "account": "account",
+      "feel": "feel",
+      "privacy": "your data",
+      "dev": "dev tools"
+    },
+    "account": {
+      "anonymous": "anonymous — your entries live only on this phone",
+      "createAccount": "create account — keep them safe",
+      "logIn": "already have an account? log in",
+      "signOut": "sign out"
+    },
+    "haptics": {
+      "title": "haptics",
+      "description": "a light tick on record start and stop"
+    },
+    "keepAudio": {
+      "title": "keep my recordings",
+      "description": "off by default — audio is transcribed, then deleted. turn this on only if you want the original voice kept."
+    },
+    "export": {
+      "title": "export my data",
+      "description": "every entry, log, and reflection as a json file",
+      "dialogTitle": "your echolog data",
+      "failed": "couldn't export",
+      "unavailable": "sharing isn't available on this device"
+    },
+    "deleteAccount": {
+      "rowTitle": "delete my account",
+      "rowDescription": "erases everything, everywhere. this cannot be undone.",
+      "title": "delete your account?",
+      "message": "every entry, log, and reflection is erased from our servers. this cannot be undone.",
+      "keep": "keep my account",
+      "continue": "continue",
+      "finalTitle": "last check",
+      "finalMessage": "there's no way back from here. export your data first if you want to keep a copy.",
+      "confirm": "delete everything",
+      "failed": "couldn't delete the account"
+    },
+    "signOut": {
+      "title": "sign out?",
+      "message": "your entries stay with your account. this phone starts fresh.",
+      "stay": "stay",
+      "confirm": "sign out",
+      "failed": "couldn't sign out"
+    },
+    "dev": {
+      "seed": "seed demo data",
+      "seeded": "seeded 5 demo entries over 4 days",
+      "clear": "clear seeded data",
+      "cleared": "seeded entries removed"
+    }
+  },
   "auth": {
     "converted": {
       "title": "you're in",
@@ -276,35 +350,5 @@
     "saving": "saving…",
     "saveChanges": "save changes",
     "logged": "logged"
-  },
-  "settings": {
-    "back": "back",
-    "title": "settings",
-    "account": "account",
-    "status": {
-      "loading": "connecting…",
-      "unconfigured": "not configured",
-      "error": "connection error"
-    },
-    "anonymousMessage": "anonymous — your entries live only on this phone",
-    "createAccount": "create account — keep them safe",
-    "loginPrompt": "already have an account? log in",
-    "signOut": "sign out",
-    "signOutConfirm": {
-      "title": "sign out?",
-      "message": "your entries stay with your account. this phone starts fresh.",
-      "stay": "stay",
-      "confirm": "sign out",
-      "errorTitle": "couldn't sign out"
-    },
-    "action": {
-      "successTitle": "done",
-      "errorTitle": "couldn't do that"
-    },
-    "devTools": "dev tools",
-    "seedDemoData": "seed demo data",
-    "seedSuccess": "seeded 5 demo entries over 4 days",
-    "clearDemoData": "clear seeded data",
-    "clearSuccess": "seeded entries removed"
   }
 }
