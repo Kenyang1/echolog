@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -13,6 +13,9 @@ import {
   lastWeek,
   streakDays,
 } from '@/features/progress/compute';
+import { MoodTrendChart } from '@/features/progress/MoodTrendChart';
+import { hasTrend, moodTrend } from '@/features/progress/moodTrend';
+import { ReflectionCard } from '@/features/progress/ReflectionCard';
 import { t } from '@/locales/i18n';
 import { colors, controls, fonts, spacing, type } from '@/theme/tokens';
 import type { Category } from '@/types/db';
@@ -25,10 +28,14 @@ const GRID_CATEGORIES: Category[] = ['workout', 'water', 'sleep', 'meditation', 
 export default function ProgressScreen() {
   const auth = useAuth();
   const { data: entries } = useEntries();
+  const { width } = useWindowDimensions();
 
   const week = lastWeek();
   const streak = streakDays(entries);
   const daysWithEntries = entryDates(entries);
+  const trend = moodTrend(entries);
+  // Screen gutters (20 each) + card padding (16 each).
+  const chartWidth = Math.max(0, width - spacing.gutter * 2 - spacing.md * 2);
 
   if (auth.status === 'unconfigured' || auth.status === 'error') {
     return (
@@ -50,6 +57,10 @@ export default function ProgressScreen() {
         <Text style={type.display2}>{t('progress.title')}</Text>
       </View>
 
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
       <Card style={styles.streakCard}>
         <Text style={styles.streakNumber}>{streak}</Text>
         <Text style={type.hand}>
@@ -107,12 +118,28 @@ export default function ProgressScreen() {
           );
         })}
       </Card>
+
+      {hasTrend(trend) ? (
+        <>
+          <Text style={styles.sectionLabel}>{t('progress.moodTrend.title')}</Text>
+          <Card>
+            <MoodTrendChart points={trend} width={chartWidth} />
+          </Card>
+        </>
+      ) : null}
+
+      <Text style={styles.sectionLabel}>{t('progress.reflection.section')}</Text>
+      <ReflectionCard />
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
+    paddingBottom: 0,
+  },
+  scrollContent: {
     paddingBottom: controls.tabBarClearance,
   },
   header: {
