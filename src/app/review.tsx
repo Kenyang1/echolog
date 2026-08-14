@@ -30,6 +30,7 @@ import {
   setPendingEntry,
   type PendingEntry,
 } from '@/features/parsing/pendingEntry';
+import { removeItem as removeOutboxItem } from '@/features/outbox/outboxStore';
 import { setRetryDraft } from '@/features/parsing/retryDraft';
 import type { ParsedLog } from '@/features/parsing/schema';
 import { languageTag, t } from '@/locales/i18n';
@@ -243,6 +244,8 @@ export default function ReviewScreen() {
           text: t('review.leave.startOver'),
           onPress: () => {
             setRetryDraft(current.transcript);
+            // The words continue as a draft — the outbox copy is done.
+            if (current.outboxId) removeOutboxItem(current.outboxId);
             clearPendingEntry();
             navigation.dispatch(e.data.action);
           },
@@ -251,6 +254,7 @@ export default function ReviewScreen() {
           text: t('review.leave.discard'),
           style: 'destructive',
           onPress: () => {
+            if (current.outboxId) removeOutboxItem(current.outboxId);
             clearPendingEntry();
             navigation.dispatch(e.data.action);
           },
@@ -309,6 +313,7 @@ export default function ReviewScreen() {
         logForYesterday,
       });
       queryClient.invalidateQueries({ queryKey: entriesKey });
+      if (pending.outboxId) removeOutboxItem(pending.outboxId);
       clearPendingEntry();
       success();
       setSaveCelebration(moodScore);

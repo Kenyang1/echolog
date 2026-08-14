@@ -11,6 +11,9 @@ export type PendingEntry = {
   durationMs: number;
   capturedAt: number;
   source: 'voice' | 'text';
+  /** Set when this review came from the offline outbox — save/discard
+   *  must clear the outbox item too. */
+  outboxId?: string;
 };
 
 let pending: PendingEntry | null = null;

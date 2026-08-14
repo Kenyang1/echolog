@@ -22,6 +22,16 @@
     "somethingWentWrongTryAgain": "something went wrong — try again?",
     "dashPlaceholder": "—"
   },
+  "outbox": {
+    "savedOffline": {
+      "title": "saved for later",
+      "message": "you're offline right now. your words are safe and will process on their own once you're back."
+    },
+    "chipReadyOne": "1 ready to review",
+    "chipReadyMany": "{{count}} ready to review",
+    "chipPendingOne": "1 saved for later",
+    "chipPendingMany": "{{count}} saved for later"
+  },
   "errors": {
     "supabaseNotConfigured": "supabase is not configured — see README setup",
     "noSession": "no session — check your connection and try again",
