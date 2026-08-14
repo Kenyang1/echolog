@@ -97,6 +97,6 @@ Voice-first habit, mood, and journal tracker. Speak → transcribe → understan
 - **Day 9** ✅ Google sign-in (links in place on sign-up) + Apple sign-in (native sheet; replaces session until supabase-js ships id-token linking)
 - **Day 10** ✅ offline outbox: captures queue durably when offline, auto-process on reconnect, review gate preserved
 - **Day 11** ✅ mood trend chart (14 days, gaps stay gaps) + weekly reflection (`weekly-reflection` function; aggregates only, never journal text)
-- **Day 12** — profile, settings depth (audio retention, export, delete account)
+- **Day 12** ✅ glassmorphism restyle (PDS v1.2), profile screen, settings depth: audio retention opt-in, JSON export, account deletion (`delete-account` function)
 - **Day 13** — journal quality tuning, privacy policy v1
 - **Day 14** — EAS builds → TestFlight / Play internal
