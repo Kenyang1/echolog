@@ -12,9 +12,11 @@ const config: ExpoConfig = {
   userInterfaceStyle: 'light',
   backgroundColor: '#FAF8F4',
   ios: {
+    bundleIdentifier: 'com.echolog.app',
     icon: './assets/images/icon.png',
   },
   android: {
+    package: 'com.echolog.app',
     adaptiveIcon: {
       backgroundColor: '#17132B',
       foregroundImage: './assets/images/android-icon-foreground.png',
