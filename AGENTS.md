@@ -35,3 +35,10 @@ Invoke one by name, or let routing match on the agent's `description`.
 - **Overlap on `supabase/functions/**` is deliberate.** Three agents review it from different angles —
   database privilege, function quality and cost, and privacy. Expect duplicate hits on `verify_jwt` and
   service-role checks; that is defence in depth, not a bug.
+
+## `/audit` — state-of-the-app refresh
+
+`.claude/commands/audit.md` is the lead-auditor prompt. Run `/audit` (optionally `/audit YYYY-MM-DD`)
+before starting a milestone: it inventories every directory, runs typecheck/lint/`expo install --check`,
+picks which of the nine subagents to invoke based on what changed since the last audit, and writes a
+plain-English report to `docs/audits/<date>.md`. Report-only — it never edits source.
