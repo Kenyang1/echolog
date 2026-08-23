@@ -30,7 +30,18 @@
     "chipReadyOne": "1 ready to review",
     "chipReadyMany": "{{count}} ready to review",
     "chipPendingOne": "1 saved for later",
-    "chipPendingMany": "{{count}} saved for later"
+    "chipPendingMany": "{{count}} saved for later",
+    "chipStuckOne": "1 needs a look",
+    "chipStuckMany": "{{count}} need a look",
+    "saveFailed": {
+      "title": "couldn't keep that safe",
+      "message": "this phone couldn't write that to storage just now. it stays queued while the app is open — freeing up a little space can help."
+    },
+    "stuck": {
+      "title": "this note won't process",
+      "message": "something keeps going wrong with this one. keep trying, or let it go?",
+      "keepTrying": "keep trying"
+    }
   },
   "errors": {
     "supabaseNotConfigured": "supabase is not configured — see README setup",
@@ -40,7 +51,8 @@
     "incompleteSave": "save may be incomplete — check your timeline before retrying",
     "recordingRead": "could not read the recording",
     "unexpectedTranscribeResponse": "unexpected transcribe response",
-    "unexpectedParseResponse": "unexpected parse response"
+    "unexpectedParseResponse": "unexpected parse response",
+    "emptyTranscript": "couldn't hear any words in that one"
   },
   "formats": {
     "listSeparator": " · ",
@@ -120,6 +132,15 @@
     "recordingStartError": {
       "title": "couldn't start recording",
       "fallback": "something went wrong — try typing instead?"
+    },
+    "recordingStopError": {
+      "title": "couldn't save that take",
+      "message": "the recording didn't come back from the microphone — try again?"
+    },
+    "recordingInterrupted": {
+      "title": "recording was interrupted",
+      "message": "something cut that short — want to use what you have?",
+      "useIt": "use what I have"
     }
   },
   "recording": {

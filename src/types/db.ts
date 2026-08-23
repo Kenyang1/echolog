@@ -22,6 +22,9 @@ export interface Profile {
 export interface Entry {
   id: string;
   user_id: string;
+  /** Client-generated idempotency key (0003_reliability.sql); null on rows
+   *  saved before the migration. */
+  client_id: string | null;
   local_date: string; // YYYY-MM-DD
   raw_transcript: string | null;
   polished_text: string | null;

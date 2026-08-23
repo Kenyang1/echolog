@@ -4,12 +4,18 @@ import type { ParsedEntry } from '@/features/parsing/schema';
 // params can't carry this much data; a module-level slot is enough for a
 // queue that is deliberately 1-deep (SPEC.md edge case 17).
 export type PendingEntry = {
+  /** Idempotency key for the eventual save (audit B6) — stamped once when the
+   *  capture is created and stable across retries. Outbox-sourced reviews
+   *  reuse the outbox item id, so even a kill-and-resurrect re-save dedupes. */
+  clientId: string;
   transcript: string;
   parsed: ParsedEntry;
   model: string;
   latencyMs: number;
   durationMs: number;
   capturedAt: number;
+  /** IANA zone the words were captured in (audit W22); undefined → device zone. */
+  timezone?: string;
   source: 'voice' | 'text';
   /** Set when this review came from the offline outbox — save/discard
    *  must clear the outbox item too. */

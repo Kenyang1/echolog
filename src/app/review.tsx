@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -22,15 +22,21 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ALL_CATEGORIES, CATEGORY_META } from '@/features/entries/categoryMeta';
 import { setSaveCelebration } from '@/features/entries/celebrate';
 import { entriesKey } from '@/features/entries/queries';
-import { saveEntry } from '@/features/entries/saveEntry';
+import { saveEntry, type SaveEntryInput } from '@/features/entries/saveEntry';
+import { isLateNight, localDateString } from '@/lib/dates';
 import { success } from '@/lib/haptics';
+import { newClientId } from '@/lib/ids';
 import {
   clearPendingEntry,
   getPendingEntry,
   setPendingEntry,
   type PendingEntry,
 } from '@/features/parsing/pendingEntry';
-import { removeItem as removeOutboxItem } from '@/features/outbox/outboxStore';
+import {
+  enqueueConfirmed,
+  removeItem as removeOutboxItem,
+} from '@/features/outbox/outboxStore';
+import { isNetworkFailure } from '@/features/parsing/api';
 import { setRetryDraft } from '@/features/parsing/retryDraft';
 import type { ParsedLog } from '@/features/parsing/schema';
 import { languageTag, t } from '@/locales/i18n';
@@ -41,6 +47,7 @@ import { colors, controls, fonts, moodRamp, radii, shadows, spacing } from '@/th
 // The mandatory gate before anything is written (SPEC.md §3.3).
 
 const SAMPLE: PendingEntry = {
+  clientId: 'dev-sample', // replaced with a fresh id at seed time — see below
   transcript:
     'uh so I did like a 30 minute run this morning, drank maybe 4 glasses of water, actually 5, and honestly feeling kind of drained but proud of myself',
   parsed: {
@@ -53,7 +60,8 @@ const SAMPLE: PendingEntry = {
         unit: null,
         duration_min: 30,
         details: { activity: 'run' },
-        occurred_on: new Date().toISOString().slice(0, 10),
+        // Device-local date, never UTC (audit W32 / edge case 13's bug class).
+        occurred_on: localDateString(),
         confidence: 0.95,
       },
       {
@@ -62,7 +70,7 @@ const SAMPLE: PendingEntry = {
         unit: 'glasses',
         duration_min: null,
         details: {},
-        occurred_on: new Date().toISOString().slice(0, 10),
+        occurred_on: localDateString(),
         confidence: 0.9,
       },
     ],
@@ -213,7 +221,9 @@ function LogCard({ log, editing, onToggleEdit, onChange, onRemove }: CardProps) 
 export default function ReviewScreen() {
   const { seed } = useLocalSearchParams<{ seed?: string }>();
   if (__DEV__ && seed === '1' && !getPendingEntry()) {
-    setPendingEntry(SAMPLE);
+    // Fresh id + timestamp per seed: a fixed clientId would make every dev
+    // save after the first an idempotent no-op (B6).
+    setPendingEntry({ ...SAMPLE, clientId: newClientId(), capturedAt: Date.now() });
   }
   const pending = getPendingEntry();
 
@@ -225,6 +235,9 @@ export default function ReviewScreen() {
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [logForYesterday, setLogForYesterday] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Ref, not state (audit B6): two taps in one native event batch both read
+  // stale `saving === false`; the ref flips synchronously on the first.
+  const savingRef = useRef(false);
   const queryClient = useQueryClient();
   const navigation = useNavigation();
 
@@ -242,10 +255,12 @@ export default function ReviewScreen() {
         { text: t('review.leave.keepEditing'), style: 'cancel' },
         {
           text: t('review.leave.startOver'),
-          onPress: () => {
+          onPress: async () => {
             setRetryDraft(current.transcript);
             // The words continue as a draft — the outbox copy is done.
-            if (current.outboxId) removeOutboxItem(current.outboxId);
+            // Awaited (B6): leaving before the removal persists would
+            // resurrect the item next launch.
+            if (current.outboxId) await removeOutboxItem(current.outboxId).catch(() => {});
             clearPendingEntry();
             navigation.dispatch(e.data.action);
           },
@@ -253,8 +268,8 @@ export default function ReviewScreen() {
         {
           text: t('review.leave.discard'),
           style: 'destructive',
-          onPress: () => {
-            if (current.outboxId) removeOutboxItem(current.outboxId);
+          onPress: async () => {
+            if (current.outboxId) await removeOutboxItem(current.outboxId).catch(() => {});
             clearPendingEntry();
             navigation.dispatch(e.data.action);
           },
@@ -264,10 +279,8 @@ export default function ReviewScreen() {
     return unsubscribe;
   }, [navigation]);
 
-  const isLateNight = useMemo(
-    () => (pending ? new Date(pending.capturedAt).getHours() < 4 : false),
-    [pending]
-  );
+  // Edge case 13, centralized in lib/dates (audit W28).
+  const lateNight = pending ? isLateNight(pending.capturedAt) : false;
 
   if (!pending) {
     return (
@@ -292,38 +305,63 @@ export default function ReviewScreen() {
   };
 
   const save = async () => {
-    if (saving) return;
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
+    const input: SaveEntryInput = {
+      clientId: pending.clientId,
+      transcript: pending.transcript,
+      polishedText: journal.trim() || pending.transcript,
+      moodScore,
+      moodLabels,
+      logs,
+      source: pending.source,
+      sensitive: pending.parsed.sensitive,
+      modelMeta: {
+        model: pending.model,
+        latency_ms: pending.latencyMs,
+        recording_ms: pending.durationMs,
+        // Never persist AI commentary on a crisis entry (SPEC §9.8, audit
+        // W30) — belt to the prompt's suspenders.
+        reflection: pending.parsed.sensitive ? '' : pending.parsed.reflection,
+      },
+      capturedAt: pending.capturedAt,
+      timezone: pending.timezone,
+      logForYesterday,
+    };
     try {
-      await saveEntry({
-        transcript: pending.transcript,
-        polishedText: journal.trim() || pending.transcript,
-        moodScore,
-        moodLabels,
-        logs,
-        source: pending.source,
-        sensitive: pending.parsed.sensitive,
-        modelMeta: {
-          model: pending.model,
-          latency_ms: pending.latencyMs,
-          recording_ms: pending.durationMs,
-          reflection: pending.parsed.reflection,
-        },
-        capturedAt: pending.capturedAt,
-        logForYesterday,
-      });
+      await saveEntry(input);
       queryClient.invalidateQueries({ queryKey: entriesKey });
-      if (pending.outboxId) removeOutboxItem(pending.outboxId);
+      // Awaited (B6): navigating before the removal persists would resurrect
+      // the outbox item next launch and offer the same words for a second
+      // save. (Even then, the shared clientId makes that save a no-op.)
+      if (pending.outboxId) await removeOutboxItem(pending.outboxId).catch(() => {});
       clearPendingEntry();
       success();
       setSaveCelebration(moodScore);
       router.back();
     } catch (e) {
+      if (isNetworkFailure(e)) {
+        // Offline at the moment of truth (audit W25): the confirmed payload
+        // waits in the outbox and saves itself verbatim — the mandatory
+        // review gate has already been passed.
+        try {
+          await enqueueConfirmed(input);
+          if (pending.outboxId) await removeOutboxItem(pending.outboxId).catch(() => {});
+          clearPendingEntry();
+          Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
+          router.back();
+          return;
+        } catch {
+          // Storage refused too — fall through: the words stay on screen.
+        }
+      }
       Alert.alert(
         t('review.saveErrorTitle'),
         e instanceof Error ? e.message : t('common.tryAgainQuestion')
       );
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -430,7 +468,7 @@ export default function ReviewScreen() {
               placeholderTextColor={colors.inkSoft}
             />
 
-            {isLateNight ? (
+            {lateNight ? (
               <View style={styles.yesterdayRow}>
                 <Text style={styles.yesterdayLabel}>{t('review.logYesterday')}</Text>
                 <Switch

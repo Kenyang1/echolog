@@ -1,9 +1,12 @@
 import type { ParsedLog } from '@/features/parsing/schema';
-import { localDateString } from '@/lib/dates';
+import { localDateString, localDateStringInZone, shiftBackOneDay } from '@/lib/dates';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { t } from '@/locales/i18n';
 
 export type SaveEntryInput = {
+  /** Idempotency key, stable per capture (audit B6): a retried save — lost
+   *  response, resurrected outbox item, double tap — can never write twice. */
+  clientId: string;
   transcript: string;
   polishedText: string;
   moodScore: number | null;
@@ -13,18 +16,54 @@ export type SaveEntryInput = {
   sensitive: boolean;
   modelMeta: Record<string, unknown>;
   capturedAt: number;
+  /** IANA zone the words were captured in (audit W22) — an outbox item
+   *  recorded in Tokyo and saved after landing in LA still files under its
+   *  Tokyo day. Undefined → device zone. */
+  timezone?: string;
   /** Edge case 13: entries confirmed between midnight and 4am can belong to yesterday. */
   logForYesterday?: boolean;
 };
 
-function shiftBack(date: string): string {
-  const d = new Date(`${date}T12:00:00`);
-  d.setDate(d.getDate() - 1);
-  return localDateString(d);
+/** Pure payload construction for the save_entry RPC — exported so the date
+ *  arithmetic (edge cases 13/14) is unit-testable without a network. */
+export function buildSaveEntryArgs(input: SaveEntryInput): {
+  p_entry: Record<string, unknown>;
+  p_logs: Record<string, unknown>[];
+} {
+  const today = input.timezone
+    ? localDateStringInZone(input.capturedAt, input.timezone)
+    : localDateString(new Date(input.capturedAt));
+  const localDate = input.logForYesterday ? shiftBackOneDay(today) : today;
+  return {
+    p_entry: {
+      client_id: input.clientId,
+      local_date: localDate,
+      raw_transcript: input.transcript,
+      polished_text: input.polishedText,
+      mood_score: input.moodScore === null ? null : Math.round(input.moodScore),
+      mood_labels: input.moodLabels,
+      source: input.source,
+      sensitive: input.sensitive,
+      model_meta: input.modelMeta,
+    },
+    p_logs: input.logs.map((log) => ({
+      category: log.category,
+      value: log.value,
+      unit: log.unit,
+      // integer column — round as the last line of defense
+      duration_min: log.duration_min === null ? null : Math.round(log.duration_min),
+      details: log.details,
+      occurred_on:
+        input.logForYesterday && log.occurred_on === today ? localDate : log.occurred_on,
+    })),
+  };
 }
 
-/** Writes one entries row + N logs rows. Only called after the user confirms
- *  on the Review screen — no silent writes (SPEC.md principle 2). */
+/** Writes one entries row + N logs rows in a single transaction via the
+ *  save_entry RPC (0003_reliability.sql) — atomic, idempotent on clientId,
+ *  with user identity resolved server-side from the JWT. Only called after
+ *  the user confirms on the Review screen — no silent writes (SPEC.md
+ *  principle 2). */
 export async function saveEntry(input: SaveEntryInput): Promise<string> {
   if (!isSupabaseConfigured) {
     throw new Error(t('errors.supabaseNotConfigured'));
@@ -36,50 +75,10 @@ export async function saveEntry(input: SaveEntryInput): Promise<string> {
     throw new Error(t('errors.noSession'));
   }
 
-  const today = localDateString(new Date(input.capturedAt));
-  const localDate = input.logForYesterday ? shiftBack(today) : today;
-
-  const { data: entry, error } = await supabase
-    .from('entries')
-    .insert({
-      user_id: session.user.id,
-      local_date: localDate,
-      raw_transcript: input.transcript,
-      polished_text: input.polishedText,
-      mood_score: input.moodScore === null ? null : Math.round(input.moodScore),
-      mood_labels: input.moodLabels,
-      source: input.source,
-      sensitive: input.sensitive,
-      model_meta: input.modelMeta,
-    })
-    .select('id')
-    .single();
+  const { data, error } = await supabase.rpc('save_entry', buildSaveEntryArgs(input));
   if (error) throw new Error(error.message);
-
-  if (input.logs.length > 0) {
-    const rows = input.logs.map((log) => ({
-      entry_id: entry.id,
-      user_id: session.user.id,
-      category: log.category,
-      value: log.value,
-      unit: log.unit,
-      // integer column — round as the last line of defense
-      duration_min: log.duration_min === null ? null : Math.round(log.duration_min),
-      details: log.details,
-      occurred_on:
-        input.logForYesterday && log.occurred_on === today ? localDate : log.occurred_on,
-    }));
-    const { error: logsError } = await supabase.from('logs').insert(rows);
-    if (logsError) {
-      // Best-effort compensation; true atomicity (a save_entry RPC in one
-      // transaction) is scheduled with Phase 2 reliability work.
-      const { error: cleanupError } = await supabase.from('entries').delete().eq('id', entry.id);
-      if (cleanupError) {
-        throw new Error(t('errors.incompleteSave'));
-      }
-      throw new Error(logsError.message);
-    }
+  if (typeof data !== 'string' || data.length === 0) {
+    throw new Error(t('errors.incompleteSave'));
   }
-
-  return entry.id;
+  return data;
 }

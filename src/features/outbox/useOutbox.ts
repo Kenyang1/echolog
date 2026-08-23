@@ -1,8 +1,12 @@
 import NetInfo from '@react-native-community/netinfo';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
+import { entriesKey } from '@/features/entries/queries';
+import { saveEntry } from '@/features/entries/saveEntry';
 import {
+  clearItemAudio,
   getOutboxItems,
   loadOutbox,
   removeItem,
@@ -16,15 +20,20 @@ import {
   transcribeAudio,
 } from '@/features/parsing/api';
 import { journalOnlyEntry } from '@/features/parsing/schema';
+import { t } from '@/locales/i18n';
 
 // Drains pending outbox items whenever connectivity or the foreground
 // returns. Sequential on purpose (SPEC edge case 17: pipelines are 1-deep).
-// Network failure → stay pending for the next trigger. Server failure →
-// degrade to a journal-only draft so the words still reach review.
+// Network failure → stay pending, no strike (audit W24). Real failures →
+// three strikes, then degrade to a journal-only draft (words exist) or park
+// as 'stuck' for the user to resolve (audit B23) — never a silent forever-loop.
+
+const MAX_FAILURES = 3;
 
 export function useOutbox() {
   const items = useSyncExternalStore(subscribeOutbox, getOutboxItems, getOutboxItems);
   const drainingRef = useRef(false);
+  const queryClient = useQueryClient();
 
   const drain = useCallback(async () => {
     if (drainingRef.current) return;
@@ -35,22 +44,38 @@ export function useOutbox() {
 
       for (const item of getOutboxItems().filter((i) => i.status === 'pending')) {
         try {
-          await updateItem(item.id, { attempts: item.attempts + 1 });
-          let transcript = item.text ?? '';
-          if (item.kind === 'voice' && !item.text) {
-            if (!item.audioPath) throw new Error('outbox item lost its audio');
-            transcript = await transcribeAudio(item.audioPath);
-            // Transcript survives even if the parse below fails later.
-            await updateItem(item.id, { text: transcript });
-          }
-          if (!transcript) {
-            // Nothing recoverable in the audio — drop it quietly.
+          if (item.kind === 'confirmed') {
+            // Already reviewed and confirmed (audit W25) — no second review
+            // gate, just the save it was promised. saveEntry is idempotent on
+            // the payload's clientId, so a crash between save and remove
+            // cannot double-write.
+            if (item.savePayload) {
+              await saveEntry(item.savePayload);
+              queryClient.invalidateQueries({ queryKey: entriesKey });
+            }
             await removeItem(item.id);
             continue;
           }
+
+          let transcript = item.text ?? '';
+          if (item.kind === 'voice' && !item.text) {
+            if (!item.audioPath) throw new Error(t('errors.recordingRead'));
+            transcript = await transcribeAudio(item.audioPath);
+            if (!transcript.trim()) {
+              // Empty STT output is retryable (audit B9): a model hiccup on
+              // quiet audio must not destroy the only copy of the take.
+              throw new Error(t('errors.emptyTranscript'));
+            }
+            // Transcript survives even if the parse below fails later.
+            await updateItem(item.id, { text: transcript });
+            // …and the audio has served its purpose (SPEC §9.1).
+            await clearItemAudio(item.id);
+          }
+
           const { parsed, model, latencyMs } = await parseTranscript(
             transcript,
-            item.capturedAt
+            item.capturedAt,
+            item.timezone
           );
           await updateItem(item.id, {
             status: 'ready',
@@ -60,29 +85,49 @@ export function useOutbox() {
             latencyMs,
           });
         } catch (e) {
-          if (isNetworkFailure(e)) return; // back offline — try again later
-          if (item.attempts + 1 >= 3) {
+          if (isNetworkFailure(e)) return; // back offline — no strike (W24)
+          const failures = (item.failures ?? 0) + 1;
+          // Bookkeeping writes swallow persist errors deliberately: the words
+          // themselves are untouched, and aborting the drain over a failed
+          // counter update would help nobody.
+          if (failures < MAX_FAILURES) {
+            await updateItem(item.id, { failures }).catch(() => {});
+            continue;
+          }
+          const words = item.text ?? '';
+          if (item.kind !== 'confirmed' && words) {
             // Server keeps refusing: give the words a journal-only path to
             // review rather than holding them hostage (SPEC §3.3).
-            const words = item.text ?? '';
-            if (words) {
-              await updateItem(item.id, {
-                status: 'ready',
-                transcript: words,
-                parsed: journalOnlyEntry(words),
-                model: 'fallback',
-                latencyMs: 0,
-              });
-            }
-            // Voice items with no transcript stay pending — audio is safe,
-            // a later attempt (or fixed backend) can still recover them.
+            await updateItem(item.id, {
+              status: 'ready',
+              failures,
+              transcript: words,
+              parsed: journalOnlyEntry(words),
+              model: 'fallback',
+              latencyMs: 0,
+            }).catch(() => {});
+          } else {
+            // Nothing text-shaped to fall back to (voice that never
+            // transcribed, or a confirmed payload the server rejects): park
+            // it visibly (audit B23). The user chooses keep-trying or let-go;
+            // the audio — if any — stays until they decide.
+            await updateItem(item.id, { status: 'stuck', failures }).catch(() => {});
           }
         }
       }
     } finally {
       drainingRef.current = false;
     }
-  }, []);
+  }, [queryClient]);
+
+  /** User chose "keep trying" on a stuck item — fresh strikes, immediate drain. */
+  const retryStuck = useCallback(
+    async (id: string) => {
+      await updateItem(id, { status: 'pending', failures: 0 }).catch(() => {});
+      void drain();
+    },
+    [drain]
+  );
 
   useEffect(() => {
     loadOutbox().then(drain);
@@ -101,8 +146,9 @@ export function useOutbox() {
 
   const pending = items.filter((i) => i.status === 'pending');
   const ready = items.filter((i) => i.status === 'ready');
+  const stuck = items.filter((i) => i.status === 'stuck');
 
-  return { items, pending, ready, drain };
+  return { items, pending, ready, stuck, drain, retryStuck };
 }
 
 export type { OutboxItem };

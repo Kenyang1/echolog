@@ -74,7 +74,10 @@ export async function parseTranscript(
   transcript: string,
   /** When the words were captured — outbox items parsed after a delay must
    *  resolve "this morning" against capture time, not drain time. */
-  epochMs: number = Date.now()
+  epochMs: number = Date.now(),
+  /** Where the words were captured (audit W22) — outbox items drained after
+   *  travel must resolve dates against the zone they were spoken in. */
+  timezone?: string
 ): Promise<{
   parsed: ParsedEntry;
   model: string;
@@ -85,7 +88,7 @@ export async function parseTranscript(
     body: {
       transcript,
       epochMs,
-      timezone: getDeviceTimezone(),
+      timezone: timezone ?? getDeviceTimezone(),
     },
   });
 

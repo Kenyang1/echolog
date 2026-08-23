@@ -16,6 +16,39 @@ export function localDateString(d: Date = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
+/** YYYY-MM-DD of an instant in a specific IANA zone (audit W22): an outbox
+ *  item recorded in Tokyo and drained in LA still files under its Tokyo day.
+ *  Falls back to the device zone if the stored zone is unknown — a slightly
+ *  wrong day beats a lost save. */
+export function localDateStringInZone(epochMs: number, timeZone: string): string {
+  try {
+    // en-CA formats as YYYY-MM-DD.
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(epochMs));
+  } catch {
+    return localDateString(new Date(epochMs));
+  }
+}
+
+/** The previous calendar day of a YYYY-MM-DD string, DST-safe: anchored at
+ *  noon so a spring-forward clock shift can't skip or repeat a day
+ *  (SPEC.md edge cases 13/14; centralized per audit W28). */
+export function shiftBackOneDay(date: string): string {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() - 1);
+  return localDateString(d);
+}
+
+/** Edge case 13: entries captured between midnight and 4am may belong to
+ *  yesterday — the Review screen offers a "log this for yesterday?" toggle. */
+export function isLateNight(epochMs: number): boolean {
+  return new Date(epochMs).getHours() < 4;
+}
+
 /** e.g. "Saturday, July 26" */
 export function friendlyDate(d: Date = new Date()): string {
   return d.toLocaleDateString(languageTag, {
