@@ -279,8 +279,9 @@ export default function ReviewScreen() {
     return unsubscribe;
   }, [navigation]);
 
-  // Edge case 13, centralized in lib/dates (audit W28).
-  const lateNight = pending ? isLateNight(pending.capturedAt) : false;
+  // Edge case 13, centralized in lib/dates (audit W28) and resolved in the
+  // capture zone (audit W22 residual).
+  const lateNight = pending ? isLateNight(pending.capturedAt, pending.timezone) : false;
 
   if (!pending) {
     return (
@@ -330,13 +331,21 @@ export default function ReviewScreen() {
       logForYesterday,
     };
     try {
-      await saveEntry(input);
+      const saved = await saveEntry(input);
       queryClient.invalidateQueries({ queryKey: entriesKey });
       // Awaited (B6): navigating before the removal persists would resurrect
       // the outbox item next launch and offer the same words for a second
       // save. (Even then, the shared clientId makes that save a no-op.)
       if (pending.outboxId) await removeOutboxItem(pending.outboxId).catch(() => {});
       clearPendingEntry();
+      if (!saved.inserted) {
+        // The idempotency key matched an existing row (a resurrected or
+        // duplicate capture): nothing new was written — including any edits
+        // made just now. Say so instead of celebrating (reliability gate).
+        Alert.alert(t('review.alreadySaved.title'), t('review.alreadySaved.message'));
+        router.back();
+        return;
+      }
       success();
       setSaveCelebration(moodScore);
       router.back();

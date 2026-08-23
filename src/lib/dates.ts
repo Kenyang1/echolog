@@ -44,8 +44,24 @@ export function shiftBackOneDay(date: string): string {
 }
 
 /** Edge case 13: entries captured between midnight and 4am may belong to
- *  yesterday — the Review screen offers a "log this for yesterday?" toggle. */
-export function isLateNight(epochMs: number): boolean {
+ *  yesterday — the Review screen offers a "log this for yesterday?" toggle.
+ *  Resolved in the CAPTURE zone when one is stored (audit W22 residual):
+ *  1am in Tokyo is late-night even when reviewed after landing in LA. */
+export function isLateNight(epochMs: number, timeZone?: string): boolean {
+  if (timeZone) {
+    try {
+      const hour = Number(
+        new Intl.DateTimeFormat('en-US', {
+          timeZone,
+          hour: 'numeric',
+          hourCycle: 'h23',
+        }).format(new Date(epochMs))
+      );
+      if (Number.isFinite(hour)) return hour < 4;
+    } catch {
+      // unknown zone — fall through to the device clock
+    }
+  }
   return new Date(epochMs).getHours() < 4;
 }
 

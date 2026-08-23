@@ -66,11 +66,24 @@ describe('parsedEntrySchema', () => {
     expect(parsed.reflection).toBe('');
   });
 
-  it('rejects malformed dates and unknown categories', () => {
+  it('rejects malformed and impossible dates and unknown categories', () => {
     expect(
       parsedEntrySchema.safeParse({
         ...validEntry,
         logs: [{ ...validLog, occurred_on: 'yesterday' }],
+      }).success
+    ).toBe(false);
+    // Regex-shaped but not a real calendar day (qa gate).
+    expect(
+      parsedEntrySchema.safeParse({
+        ...validEntry,
+        logs: [{ ...validLog, occurred_on: '2026-13-45' }],
+      }).success
+    ).toBe(false);
+    expect(
+      parsedEntrySchema.safeParse({
+        ...validEntry,
+        logs: [{ ...validLog, occurred_on: '2026-02-31' }],
       }).success
     ).toBe(false);
     expect(
@@ -81,11 +94,49 @@ describe('parsedEntrySchema', () => {
     ).toBe(false);
   });
 
-  it('rejects confidence outside 0..1 (documented W29 divergence from the server)', () => {
-    expect(
-      parsedEntrySchema.safeParse({ ...validEntry, logs: [{ ...validLog, confidence: 1.2 }] })
-        .success
-    ).toBe(false);
+  it('clamps confidence into 0..1 instead of discarding a good parse (audit W29)', () => {
+    const over = parsedEntrySchema.parse({
+      ...validEntry,
+      logs: [{ ...validLog, confidence: 1.2 }],
+    });
+    expect(over.logs[0].confidence).toBe(1);
+    const under = parsedEntrySchema.parse({
+      ...validEntry,
+      logs: [{ ...validLog, confidence: -0.5 }],
+    });
+    expect(under.logs[0].confidence).toBe(0);
+  });
+
+  it('clamps mood_labels to the contract maximum of 3 (audit W29)', () => {
+    const parsed = parsedEntrySchema.parse({
+      ...validEntry,
+      mood_labels: ['a', 'b', 'c', 'd', 'e'],
+    });
+    expect(parsed.mood_labels).toEqual(['a', 'b', 'c']);
+  });
+
+  it('accepts a sensitive entry and preserves its flag (SPEC §9.8 / EC16)', () => {
+    const parsed = parsedEntrySchema.parse({
+      ...validEntry,
+      sensitive: true,
+      mood_score: 1,
+      mood_labels: ['heavy'],
+      reflection: '', // prompt rule 9: empty when sensitive
+    });
+    expect(parsed.sensitive).toBe(true);
+    expect(parsed.reflection).toBe('');
+  });
+
+  it('accepts a non-log capture: is_loggable false, zero logs (EC7)', () => {
+    const parsed = parsedEntrySchema.parse({
+      ...validEntry,
+      is_loggable: false,
+      logs: [],
+      mood_score: null,
+      polished_text: 'milk, eggs, the brown bread she likes',
+    });
+    expect(parsed.is_loggable).toBe(false);
+    expect(parsed.logs).toEqual([]);
   });
 });
 

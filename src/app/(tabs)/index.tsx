@@ -18,6 +18,7 @@ import {
   enqueueTranscript,
   enqueueVoice,
   removeItem as removeOutboxItem,
+  type OutboxItem,
 } from '@/features/outbox/outboxStore';
 import { useOutbox } from '@/features/outbox/useOutbox';
 import {
@@ -26,7 +27,11 @@ import {
   PipelineError,
   transcribeAudio,
 } from '@/features/parsing/api';
-import { getPendingEntry, setPendingEntry } from '@/features/parsing/pendingEntry';
+import {
+  getPendingEntry,
+  setPendingEntry,
+  type PendingEntry,
+} from '@/features/parsing/pendingEntry';
 import { consumeRetryDraft } from '@/features/parsing/retryDraft';
 import { journalOnlyEntry } from '@/features/parsing/schema';
 import { discardRecording } from '@/features/recording/audioFiles';
@@ -38,6 +43,34 @@ import { newClientId } from '@/lib/ids';
 import { tick } from '@/lib/haptics';
 import { t } from '@/locales/i18n';
 import { colors, controls, fonts, radii, shadows, spacing, type } from '@/theme/tokens';
+
+/** Rehydrate a stuck 'confirmed' outbox item back into the review gate so
+ *  the user can see their words before deciding its fate (reliability gate:
+ *  blind-discarding a fully reviewed entry is not an informed choice). */
+function pendingFromSavePayload(item: OutboxItem): PendingEntry | null {
+  const p = item.savePayload;
+  if (!p) return null;
+  return {
+    clientId: p.clientId,
+    transcript: p.transcript,
+    parsed: {
+      is_loggable: true,
+      sensitive: p.sensitive,
+      logs: p.logs,
+      mood_score: p.moodScore,
+      mood_labels: p.moodLabels,
+      polished_text: p.polishedText,
+      reflection: typeof p.modelMeta.reflection === 'string' ? p.modelMeta.reflection : '',
+    },
+    model: typeof p.modelMeta.model === 'string' ? p.modelMeta.model : 'outbox',
+    latencyMs: typeof p.modelMeta.latency_ms === 'number' ? p.modelMeta.latency_ms : 0,
+    durationMs: typeof p.modelMeta.recording_ms === 'number' ? p.modelMeta.recording_ms : 0,
+    capturedAt: p.capturedAt,
+    timezone: p.timezone,
+    source: p.source,
+    outboxId: item.id,
+  };
+}
 
 export default function TalkScreen() {
   const auth = useAuth();
@@ -179,6 +212,12 @@ export default function TalkScreen() {
         {
           text: t('talk.parseRecovery.saveAsJournal'),
           onPress: () => {
+            if (busyRef.current || getPendingEntry()) {
+              // The 1-deep slot is occupied (SPEC edge case 17) — never
+              // clobber it; keep the words alive by re-offering.
+              offerParseRecovery(transcript, source, durationMs, capturedAt, message);
+              return;
+            }
             setPendingEntry({
               clientId: newClientId(),
               transcript,
@@ -195,7 +234,9 @@ export default function TalkScreen() {
           },
         },
         { text: t('common.discard'), style: 'cancel' },
-      ]);
+        // Not dismissable: the words exist only in this alert's closure —
+        // an Android back-tap must not silently destroy them (privacy gate).
+      ], { cancelable: false });
     },
     [parseAndReview, setBusy]
   );
@@ -223,7 +264,8 @@ export default function TalkScreen() {
             return;
           }
           // Transcription failed — the audio file still exists, so retry
-          // works; discarding deletes it (B1).
+          // works; discarding deletes it (B1). Not dismissable: the file's
+          // fate must be decided, not abandoned (privacy gate).
           Alert.alert(
             t('talk.transcriptionError.title'),
             e instanceof PipelineError ? e.message : t('common.somethingWentWrongTryAgain'),
@@ -234,17 +276,33 @@ export default function TalkScreen() {
                 style: 'cancel',
                 onPress: () => discardRecording(result.uri),
               },
-            ]
+            ],
+            { cancelable: false }
+          );
+          return;
+        }
+        if (!transcript.trim()) {
+          // Empty STT output is retryable (audit B9, foreground half): the
+          // audio is the only copy of the words — it stays until the user
+          // decides. Deleting first was the reliability gate's top find.
+          Alert.alert(
+            t('talk.emptyRecording.title'),
+            t('talk.emptyRecording.message'),
+            [
+              { text: t('common.tryAgain'), onPress: () => void runVoicePipeline(result) },
+              {
+                text: t('common.discard'),
+                style: 'cancel',
+                onPress: () => discardRecording(result.uri),
+              },
+            ],
+            { cancelable: false }
           );
           return;
         }
         // Transcript in hand — the audio has served its purpose. Delete it
         // (SPEC §9.1 "transcribe, then delete"; audit B1).
         discardRecording(result.uri);
-        if (!transcript) {
-          Alert.alert(t('talk.emptyRecording.title'), t('talk.emptyRecording.message'));
-          return;
-        }
         try {
           await parseAndReview(transcript, 'voice', result.durationMs, result.startedAt);
         } catch (e) {
@@ -295,28 +353,27 @@ export default function TalkScreen() {
         return;
       }
       if (result.interrupted) {
-        // Edge case 11: the OS cut the take short (call, backgrounding,
-        // media-services reset). The partial audio is kept and offered.
-        Alert.alert(
-          t('talk.recordingInterrupted.title'),
-          t('talk.recordingInterrupted.message'),
-          [
-            {
-              text: t('talk.recordingInterrupted.useIt'),
-              onPress: () => void runVoicePipeline(result),
-            },
-            {
-              text: t('common.discard'),
-              style: 'cancel',
-              onPress: () => discardRecording(result.uri),
-            },
-          ]
-        );
+        // Edge case 11: the OS cut the take short (call, backgrounding). The
+        // partial's custody moves to DISK immediately — held only in an Alert
+        // callback it would die with a suspended app (privacy + reliability
+        // gates). The outbox transcribes it and offers it for review.
+        void (async () => {
+          try {
+            await enqueueVoice(result.uri, result.durationMs, result.startedAt);
+            Alert.alert(
+              t('talk.recordingInterrupted.title'),
+              t('talk.recordingInterrupted.savedMessage')
+            );
+            void outbox.drain();
+          } catch {
+            Alert.alert(t('outbox.saveFailed.title'), t('outbox.saveFailed.message'));
+          }
+        })();
         return;
       }
       void runVoicePipeline(result);
     },
-    [runVoicePipeline]
+    [runVoicePipeline, outbox]
   );
 
   // B8: a take that ends with no recoverable audio unsticks the overlay and
@@ -387,10 +444,32 @@ export default function TalkScreen() {
   }, [outbox.ready]);
 
   // B23: a stuck item is the user's call — keep trying or let it go, with
-  // the audio (if any) deleted only on their explicit choice.
+  // the audio (if any) deleted only on their explicit choice. A stuck
+  // CONFIRMED item holds a fully reviewed entry, so it reopens in the review
+  // gate instead of offering a blind discard (reliability gate).
   const handleStuck = useCallback(() => {
     const item = outbox.stuck[0];
     if (!item) return;
+    if (item.kind === 'confirmed' && item.savePayload) {
+      Alert.alert(t('outbox.stuck.title'), t('outbox.stuck.confirmedMessage'), [
+        {
+          text: t('outbox.stuck.openIt'),
+          onPress: () => {
+            if (busyRef.current || getPendingEntry()) return;
+            const pending = pendingFromSavePayload(item);
+            if (!pending) return;
+            setPendingEntry(pending);
+            router.push('/review');
+          },
+        },
+        {
+          text: t('outbox.stuck.keepTrying'),
+          onPress: () => void outbox.retryStuck(item.id),
+        },
+        { text: t('talk.accountNudge.notNow'), style: 'cancel' },
+      ]);
+      return;
+    }
     Alert.alert(t('outbox.stuck.title'), t('outbox.stuck.message'), [
       {
         text: t('outbox.stuck.keepTrying'),

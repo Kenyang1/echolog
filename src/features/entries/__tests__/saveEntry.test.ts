@@ -1,5 +1,4 @@
 import { buildSaveEntryArgs, type SaveEntryInput } from '@/features/entries/saveEntry';
-import { localDateString, shiftBackOneDay } from '@/lib/dates';
 
 // The date arithmetic behind every save (audit B17's #1 highest-risk
 // untested unit): a wrong local_date files a user's entry under the wrong
@@ -24,7 +23,7 @@ function mkInput(overrides: Partial<SaveEntryInput> = {}): SaveEntryInput {
         unit: null,
         duration_min: 30,
         details: { activity: 'run' },
-        occurred_on: localDateString(new Date(2026, 7, 22, 18, 0)),
+        occurred_on: '2026-08-22',
         confidence: 0.9,
       },
     ],
@@ -52,23 +51,48 @@ describe('buildSaveEntryArgs', () => {
   });
 
   it('logForYesterday shifts local_date and rewrites only today-dated logs (edge case 13)', () => {
-    const capturedAt = new Date(2026, 7, 23, 0, 30).getTime();
-    const today = localDateString(new Date(capturedAt));
-    const yesterday = shiftBackOneDay(today);
+    // Literals, not values derived from the functions under test (qa gate:
+    // a shiftBackOneDay regression must not move the expectation in lockstep).
+    const capturedAt = new Date(2026, 7, 23, 0, 30).getTime(); // 00:30 local Aug 23
     const { p_entry, p_logs } = buildSaveEntryArgs(
       mkInput({
         capturedAt,
         logForYesterday: true,
         logs: [
-          { ...mkInput().logs[0], occurred_on: today },
+          { ...mkInput().logs[0], occurred_on: '2026-08-23' },
           // an explicitly different day ("Tuesday's run") must NOT be rewritten
           { ...mkInput().logs[0], occurred_on: '2026-08-18' },
         ],
       })
     );
-    expect(p_entry.local_date).toBe(yesterday);
-    expect(p_logs[0].occurred_on).toBe(yesterday);
+    expect(p_entry.local_date).toBe('2026-08-22');
+    expect(p_logs[0].occurred_on).toBe('2026-08-22');
     expect(p_logs[1].occurred_on).toBe('2026-08-18');
+  });
+
+  it('keeps every log field intact through the payload builder (W25 integrity)', () => {
+    const { p_logs } = buildSaveEntryArgs(mkInput());
+    // Whole-object equality: dropping value/unit/details/category from the
+    // mapper must fail here, not slip through a field-subset check.
+    expect(p_logs[0]).toEqual({
+      category: 'workout',
+      value: null,
+      unit: null,
+      duration_min: 30,
+      details: { activity: 'run' },
+      occurred_on: '2026-08-22',
+    });
+  });
+
+  it('zeroes the AI reflection on sensitive entries (SPEC §9.8 / audit W30)', () => {
+    const sensitive = buildSaveEntryArgs(
+      mkInput({ sensitive: true, modelMeta: { model: 'm', reflection: 'ai words' } })
+    );
+    expect((sensitive.p_entry.model_meta as Record<string, unknown>).reflection).toBe('');
+    const normal = buildSaveEntryArgs(
+      mkInput({ sensitive: false, modelMeta: { model: 'm', reflection: 'ai words' } })
+    );
+    expect((normal.p_entry.model_meta as Record<string, unknown>).reflection).toBe('ai words');
   });
 
   it('resolves the day in the captured timezone when one is stored (W22)', () => {

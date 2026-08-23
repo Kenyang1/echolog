@@ -6,6 +6,7 @@ import {
   useAudioRecorderState,
   type RecordingStatus,
 } from 'expo-audio';
+import { File } from 'expo-file-system';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
@@ -16,6 +17,11 @@ export const MAX_RECORDING_MS = 120_000;
 /** Below this we treat it as "didn't catch that" (edge case 2) and skip the pipeline. */
 export const MIN_RECORDING_MS = 1_000;
 
+const RECORDING_OPTIONS = {
+  ...RecordingPresets.HIGH_QUALITY,
+  isMeteringEnabled: true,
+};
+
 export type RecordingResult = {
   uri: string;
   durationMs: number;
@@ -24,7 +30,7 @@ export type RecordingResult = {
    *  a 23:58 take that finishes at 00:01 files under the right day. */
   startedAt: number;
   /** The OS cut this take short — call, media-services reset, backgrounding
-   *  (edge case 11). The partial audio is intact; the caller offers it. */
+   *  (edge case 11). The partial audio is intact; the caller banks it. */
   interrupted?: boolean;
 };
 
@@ -35,8 +41,9 @@ export type StartOutcome = 'ok' | 'permission-denied' | 'failed';
 /**
  * Wraps expo-audio recording for the Talk screen: permission flow, duration,
  * metering normalized to 0..1 for Echo, auto-stop at the cap, and — per the
- * reliability milestone (audit B8/W20/W23/W27) — interruption handling and a
- * failure path that never strands the overlay or silently loses a take.
+ * reliability milestone (audit B8/W20/W23/W27 + the SDK 54 gate) — real
+ * interruption handling and a failure path that never strands the overlay,
+ * never hands a phantom file to the pipeline, and never silently loses a take.
  */
 export function useRecorder(
   onFinish: (result: RecordingResult) => void,
@@ -53,9 +60,15 @@ export function useRecorder(
 
   const finishingRef = useRef(false);
   const startedAtRef = useRef(0);
+  // Polled duration mirrored into a ref so endTake stays referentially stable
+  // (SDK 54 gate: a state dep changed its identity ~10×/sec, re-registering
+  // the AppState listener on every tick of a live take).
+  const durationRef = useRef(0);
 
-  // Callbacks live in refs so the status listener (registered once with the
-  // recorder) never closes over stale props. Synced in effects, not during
+  // Callbacks live in refs so the status listener (registered ONCE per
+  // recorder — verified against the expo-audio 1.1.1 implementation, which
+  // subscribes on recorder.id and would go stale, not leak, on identity
+  // change) never closes over stale props. Synced in effects, not during
   // render — the React Compiler skips components that write refs in render.
   const onFinishRef = useRef(onFinish);
   const onErrorRef = useRef(onError);
@@ -65,8 +78,11 @@ export function useRecorder(
   });
   const endTakeRef = useRef<(interrupted: boolean) => void>(() => {});
 
-  // Unexpected end of recording (edge case 11): the OS finished or errored
-  // the session without us calling stop() — phone call, route change, reset.
+  // Unexpected end of recording (edge case 11): the recorder finished or
+  // errored without us calling stop(). On iOS this is the delegate's
+  // didFinish/encodeErrorDidOccur (an incoming call pauses and auto-resumes
+  // without an event — that take simply continues, words intact); Android
+  // additionally reports MediaRecorder errors here.
   const statusListener = useCallback((status: RecordingStatus) => {
     if (phaseRef.current !== 'recording' || finishingRef.current) return;
     if (status.hasError || status.isFinished) {
@@ -74,11 +90,12 @@ export function useRecorder(
     }
   }, []);
 
-  const recorder = useAudioRecorder(
-    { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true },
-    statusListener
-  );
+  const recorder = useAudioRecorder(RECORDING_OPTIONS, statusListener);
   const state = useAudioRecorderState(recorder, 100);
+
+  useEffect(() => {
+    if (phase === 'recording') durationRef.current = state.durationMillis ?? 0;
+  }, [phase, state.durationMillis]);
 
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -101,13 +118,25 @@ export function useRecorder(
         playsInSilentMode: true,
         interruptionMode: 'doNotMix',
       });
-      await recorder.prepareToRecordAsync();
+      // Explicit options on every prepare: with no arguments iOS reuses ONE
+      // output path for every take (SDK 54 gate), which would let a retained
+      // RecordingResult.uri silently point at a newer take's audio.
+      await recorder.prepareToRecordAsync(RECORDING_OPTIONS);
       recorder.record();
       finishingRef.current = false;
       startedAtRef.current = Date.now(); // W23: capture time = record start
+      durationRef.current = 0;
       setPhase('recording');
       return 'ok';
     } catch (e) {
+      // A failed record() can leave the native recorder prepared; without a
+      // reset the next start() throws AlreadyPrepared forever on Android
+      // (SDK 54 gate) — stop() has no state guard and always resets.
+      try {
+        await recorder.stop();
+      } catch {
+        // nothing to reset
+      }
       setStartError(e instanceof Error ? e.message : String(e));
       setPhase('idle');
       return 'failed';
@@ -115,8 +144,9 @@ export function useRecorder(
   }, [recorder, setPhase]);
 
   /** The one way every take ends (B8): always try/catch around stop, always
-   *  release the audio mode, always either deliver a result or report the
-   *  loss — never a hung overlay, never a silent drop. */
+   *  release the audio mode, always either deliver a verified-on-disk result
+   *  or report the loss — never a hung overlay, never a silent drop, never a
+   *  phantom file handed to the pipeline. */
   const endTake = useCallback(
     async (interrupted: boolean) => {
       if (finishingRef.current) return;
@@ -135,11 +165,24 @@ export function useRecorder(
       // W27: wall-clock at stop-resolution, not the 100ms-stale poll — a
       // genuine 1.04s take must not read as 0.95s and get discarded. For an
       // interrupted take the poll (frozen at the cut) is the honest number.
-      const polled = state.durationMillis ?? 0;
+      const polled = durationRef.current;
       const wall = Math.max(0, Date.now() - startedAt);
       const durationMs = interrupted && polled > 0 ? polled : wall;
-      const uri = recorder.uri;
       setPhase('idle');
+      // recorder.uri is a native SharedObject property: it can throw if the
+      // recorder was released mid-take, and on iOS it is NEVER null — even
+      // when nothing was written (SDK 54 gate). Only a real file on disk
+      // counts as a take.
+      let uri: string | null = null;
+      try {
+        uri = recorder.uri;
+        if (uri) {
+          const file = new File(uri);
+          if (!file.exists || (file.size ?? 0) === 0) uri = null;
+        }
+      } catch {
+        uri = null;
+      }
       if (uri) {
         onFinishRef.current({
           uri,
@@ -152,7 +195,7 @@ export function useRecorder(
         onErrorRef.current?.(null);
       }
     },
-    [recorder, setPhase, state.durationMillis]
+    [recorder, setPhase]
   );
   useEffect(() => {
     endTakeRef.current = endTake;
@@ -172,10 +215,14 @@ export function useRecorder(
       // already down — the deletion below is what matters
     }
     await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
-    // B1: a cancelled take leaves no audio behind.
-    const uri = recorder.uri;
-    if (uri) discardRecording(uri);
     setPhase('idle');
+    // B1: a cancelled take leaves no audio behind.
+    try {
+      const uri = recorder.uri;
+      if (uri) discardRecording(uri);
+    } catch {
+      // recorder released — nothing on disk to reclaim here
+    }
   }, [recorder, setPhase]);
 
   // Auto-stop at the cap.
@@ -185,25 +232,25 @@ export function useRecorder(
     }
   }, [phase, state.durationMillis, endTake]);
 
-  // Media services reset (edge case 11) — surfaces through polled state on
-  // platforms where no status event fires.
-  useEffect(() => {
-    if (phase === 'recording' && state.mediaServicesDidReset) {
-      void endTake(true);
-    }
-  }, [phase, state.mediaServicesDidReset, endTake]);
+  // Note: RecorderState.mediaServicesDidReset is declared by expo-audio 1.1.1
+  // but never populated on either platform (verified against the native
+  // sources by the SDK 54 gate), so no effect watches it. Real interruptions
+  // surface through the status listener above and the backgrounding path
+  // below.
 
   // Backgrounding mid-take (edge case 11): without a background-audio
   // entitlement the OS suspends recording anyway — end the take cleanly and
-  // keep the partial instead of letting it die with the suspension.
+  // keep the partial instead of letting it die with the suspension. Gated to
+  // 'background' only: iOS fires 'inactive' for Control Center and the app
+  // switcher, where the audio session keeps recording fine (SDK 54 gate).
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
-      if (next !== 'active' && phaseRef.current === 'recording') {
-        void endTake(true);
+      if (next === 'background' && phaseRef.current === 'recording') {
+        endTakeRef.current(true);
       }
     });
     return () => sub.remove();
-  }, [endTake]);
+  }, []);
 
   // expo-audio metering is in dBFS (≈ -160 silence … 0 max). Conversational
   // phone speech sits around -35..-15; map generously so normal talking

@@ -44,7 +44,12 @@ export function buildSaveEntryArgs(input: SaveEntryInput): {
       mood_labels: input.moodLabels,
       source: input.source,
       sensitive: input.sensitive,
-      model_meta: input.modelMeta,
+      // Never persist AI commentary on a crisis entry (SPEC §9.8, audit W30).
+      // Enforced here — the pure, tested layer — as well as at the Review
+      // call site, so no future caller can forget it.
+      model_meta: input.sensitive
+        ? { ...input.modelMeta, reflection: '' }
+        : input.modelMeta,
     },
     p_logs: input.logs.map((log) => ({
       category: log.category,
@@ -59,12 +64,21 @@ export function buildSaveEntryArgs(input: SaveEntryInput): {
   };
 }
 
+export type SaveEntryResult = {
+  id: string;
+  /** False when the idempotency key matched an existing row — the save was a
+   *  dedupe, nothing new (including edits) was written. The UI says "already
+   *  saved" instead of celebrating (reliability gate). */
+  inserted: boolean;
+};
+
 /** Writes one entries row + N logs rows in a single transaction via the
  *  save_entry RPC (0003_reliability.sql) — atomic, idempotent on clientId,
- *  with user identity resolved server-side from the JWT. Only called after
- *  the user confirms on the Review screen — no silent writes (SPEC.md
- *  principle 2). */
-export async function saveEntry(input: SaveEntryInput): Promise<string> {
+ *  with user identity resolved server-side from the JWT. Called after the
+ *  user confirms on the Review screen, or by the outbox drain replaying a
+ *  payload that was already confirmed there — never without that gate
+ *  (SPEC.md principle 2). */
+export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult> {
   if (!isSupabaseConfigured) {
     throw new Error(t('errors.supabaseNotConfigured'));
   }
@@ -77,8 +91,9 @@ export async function saveEntry(input: SaveEntryInput): Promise<string> {
 
   const { data, error } = await supabase.rpc('save_entry', buildSaveEntryArgs(input));
   if (error) throw new Error(error.message);
-  if (typeof data !== 'string' || data.length === 0) {
+  const row = data as { id?: unknown; inserted?: unknown } | null;
+  if (!row || typeof row.id !== 'string' || row.id.length === 0) {
     throw new Error(t('errors.incompleteSave'));
   }
-  return data;
+  return { id: row.id, inserted: row.inserted !== false };
 }

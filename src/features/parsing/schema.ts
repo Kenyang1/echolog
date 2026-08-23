@@ -27,8 +27,21 @@ export const parsedLogSchema = z.object({
   unit: z.string().nullable(),
   duration_min: roundedNullable,
   details: z.record(z.string(), z.unknown()).default({}),
-  occurred_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  confidence: z.number().min(0).max(1),
+  occurred_on: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    // The regex alone accepts "2026-13-45", and engines ROLL impossible
+    // days ("2026-02-31" → Mar 3) rather than failing — so validate by
+    // round-trip: a real calendar day survives Date construction unchanged.
+    .refine((s) => {
+      const [y, m, d] = s.split('-').map(Number);
+      const dt = new Date(y, m - 1, d, 12);
+      return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+    }),
+  // Clamp instead of reject (audit W29): the server's validate() never checks
+  // confidence, so a model emitting 1.2 used to pass the server and then fail
+  // here — discarding a perfectly good parse the user just spoke.
+  confidence: z.number().transform((v) => Math.min(1, Math.max(0, v))),
 });
 
 export const parsedEntrySchema = z.object({
@@ -41,7 +54,12 @@ export const parsedEntrySchema = z.object({
     .max(5)
     .nullable()
     .transform((v) => (v === null ? null : Math.round(v))),
-  mood_labels: z.array(z.string()).default([]),
+  // The record_parse tool schema declares maxItems 3 but the server never
+  // enforces it (audit W29) — clamp rather than fail the whole parse.
+  mood_labels: z
+    .array(z.string())
+    .default([])
+    .transform((labels) => labels.slice(0, 3)),
   polished_text: z.string(),
   reflection: z.string().default(''),
 });

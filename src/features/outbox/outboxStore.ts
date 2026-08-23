@@ -1,10 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 
 import type { SaveEntryInput } from '@/features/entries/saveEntry';
 import type { ParsedEntry } from '@/features/parsing/schema';
 import { getDeviceTimezone } from '@/lib/dates';
 import { newClientId } from '@/lib/ids';
+import { supabase } from '@/lib/supabase';
 
 // Offline outbox (SPEC edge case 10): captures that couldn't reach the
 // pipeline wait here — audio MOVED out of the temp cache into the app's
@@ -13,10 +14,18 @@ import { newClientId } from '@/lib/ids';
 // gate (SPEC §3.3); the outbox never auto-saves. The one exception is
 // kind 'confirmed' (audit W25): a payload the user already confirmed on the
 // Review screen that only failed on the network — it saves itself verbatim.
+//
+// Known limitation (privacy gate): Paths.document is included in iCloud /
+// Android auto-backup, and expo-file-system 19 exposes no exclude-from-backup
+// flag, so queued audio can reach a device backup until it is deleted here.
 
 export type OutboxItem = {
   id: string;
   kind: 'voice' | 'text' | 'confirmed';
+  /** The identity whose words these are (audit B4 / reliability gate): the
+   *  drain must never process another user's items, and 'confirmed' items
+   *  must never save under a different session. Missing on legacy items. */
+  userId?: string;
   /** Persistent copy under Paths.document (voice items awaiting STT only —
    *  cleared the moment a transcript is persisted). */
   audioPath?: string;
@@ -31,6 +40,10 @@ export type OutboxItem = {
   /** Non-network failures only (audit W24): offline flaps never consume
    *  retries. Missing on legacy items → 0. */
   failures?: number;
+  /** Backoff gate (reliability gate): the drain skips this item until the
+   *  time arrives, so a burst of foreground/connectivity events cannot burn
+   *  every strike in seconds. */
+  nextAttemptAt?: number;
   /** 'stuck' (audit B23): repeated real failures — parked visibly for the
    *  user to keep-trying or let go; never silently retried forever. */
   status: 'pending' | 'ready' | 'stuck';
@@ -67,6 +80,13 @@ function newOutboxId(): string {
   return `ob-${newClientId()}`;
 }
 
+async function currentUserId(): Promise<string | undefined> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return session?.user.id;
+}
+
 export function subscribeOutbox(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -74,6 +94,31 @@ export function subscribeOutbox(listener: () => void): () => void {
 
 export function getOutboxItems(): OutboxItem[] {
   return items;
+}
+
+/** Delete any ob-*.m4a in the document directory that no queue item owns
+ *  (privacy gate): a crash or failed persist can strand a moved recording
+ *  with no owning record — without this sweep that voice audio would live
+ *  (and be backed up) forever. Runs after every load, before any drain. */
+export function sweepOrphanAudio(): void {
+  try {
+    const known = new Set(items.map((i) => i.audioPath).filter(Boolean));
+    for (const child of new Directory(Paths.document).list()) {
+      if (
+        child instanceof File &&
+        /\/ob-[^/]+\.m4a$/.test(child.uri) &&
+        !known.has(child.uri)
+      ) {
+        try {
+          child.delete();
+        } catch {
+          // locked or already gone — the next launch's sweep retries
+        }
+      }
+    }
+  } catch {
+    // listing failed — try again next launch
+  }
 }
 
 export async function loadOutbox(): Promise<OutboxItem[]> {
@@ -85,6 +130,7 @@ export async function loadOutbox(): Promise<OutboxItem[]> {
     items = [];
   }
   loaded = true;
+  sweepOrphanAudio();
   notify();
   return items;
 }
@@ -95,8 +141,11 @@ export async function enqueueVoice(
   capturedAt: number
 ): Promise<void> {
   const id = newOutboxId();
+  const userId = await currentUserId();
   // MOVE, not copy (audit B1): exactly one copy of the user's voice exists
   // afterwards, out of the volatile cache, and the outbox owns its lifecycle.
+  // move() throws synchronously; on failure nothing was enqueued and the
+  // caller alerts — the source stays in the OS-managed cache.
   const source = new File(tempUri);
   const destination = new File(Paths.document, `${id}.m4a`);
   source.move(destination);
@@ -105,6 +154,7 @@ export async function enqueueVoice(
     {
       id,
       kind: 'voice',
+      userId,
       audioPath: destination.uri,
       durationMs,
       capturedAt,
@@ -114,15 +164,19 @@ export async function enqueueVoice(
     },
   ];
   notify();
+  // If this write fails the item survives in memory for the session and the
+  // moved file is reclaimed by sweepOrphanAudio() on the next launch.
   await persist();
 }
 
 export async function enqueueText(text: string, capturedAt: number): Promise<void> {
+  const userId = await currentUserId();
   items = [
     ...items,
     {
       id: newOutboxId(),
       kind: 'text',
+      userId,
       text,
       durationMs: 0,
       capturedAt,
@@ -142,11 +196,13 @@ export async function enqueueTranscript(
   durationMs: number,
   capturedAt: number
 ): Promise<void> {
+  const userId = await currentUserId();
   items = [
     ...items,
     {
       id: newOutboxId(),
       kind: 'voice',
+      userId,
       text: transcript,
       durationMs,
       capturedAt,
@@ -161,13 +217,17 @@ export async function enqueueTranscript(
 
 /** A payload the user already confirmed on Review that only failed on the
  *  network (audit W25) — drains straight to saveEntry, no second review.
- *  Idempotent end to end: the payload carries its clientId. */
-export async function enqueueConfirmed(payload: SaveEntryInput): Promise<void> {
+ *  Idempotent end to end: the payload carries its clientId. Returns the
+ *  item id so the caller can reference or remove it. */
+export async function enqueueConfirmed(payload: SaveEntryInput): Promise<string> {
+  const id = newOutboxId();
+  const userId = await currentUserId();
   items = [
     ...items,
     {
-      id: newOutboxId(),
+      id,
       kind: 'confirmed',
+      userId,
       durationMs: 0,
       capturedAt: payload.capturedAt,
       timezone: payload.timezone ?? getDeviceTimezone(),
@@ -177,7 +237,18 @@ export async function enqueueConfirmed(payload: SaveEntryInput): Promise<void> {
     },
   ];
   notify();
-  await persist();
+  try {
+    await persist();
+  } catch (e) {
+    // Unlike captures (whose words exist nowhere else), a confirmed payload's
+    // words are still on the Review screen — roll the shadow copy back so a
+    // later "discard" there cannot be overridden by a drain writing this
+    // in-memory copy anyway (reliability gate).
+    items = items.filter((i) => i.id !== id);
+    notify();
+    throw e;
+  }
+  return id;
 }
 
 export async function updateItem(id: string, patch: Partial<OutboxItem>): Promise<void> {
@@ -187,7 +258,9 @@ export async function updateItem(id: string, patch: Partial<OutboxItem>): Promis
 }
 
 /** Delete an item's audio file and forget the path — used the moment a
- *  transcript is safely persisted (SPEC §9.1: audio has served its purpose). */
+ *  transcript is safely persisted (SPEC §9.1: audio has served its purpose).
+ *  TODO(keep_audio): when profiles.keep_audio gets wired (audit B2/B3), an
+ *  opted-in user's audio should upload to storage instead of deleting here. */
 export async function clearItemAudio(id: string): Promise<void> {
   const item = items.find((i) => i.id === id);
   if (item?.audioPath) {
@@ -214,4 +287,24 @@ export async function removeItem(id: string): Promise<void> {
   items = items.filter((i) => i.id !== id);
   notify();
   await persist();
+}
+
+/** Empty the queue and delete every audio file it owns. Called on sign-out,
+ *  identity switch, and account deletion (audit B4/B5): a queue must never
+ *  outlive the user whose words it holds. */
+export async function clearOutbox(): Promise<void> {
+  for (const item of items) {
+    if (item.audioPath) {
+      try {
+        new File(item.audioPath).delete();
+      } catch {
+        // already gone — fine
+      }
+    }
+  }
+  items = [];
+  notify();
+  // Even if this write fails, the drain's per-item userId check keeps the
+  // stale on-disk queue from ever processing under the next identity.
+  await persist().catch(() => {});
 }

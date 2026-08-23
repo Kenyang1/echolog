@@ -40,7 +40,9 @@
     "stuck": {
       "title": "this note won't process",
       "message": "something keeps going wrong with this one. keep trying, or let it go?",
-      "keepTrying": "keep trying"
+      "confirmedMessage": "this note was confirmed but can't reach the server. open it to see your words before deciding.",
+      "keepTrying": "keep trying",
+      "openIt": "open it"
     }
   },
   "errors": {
@@ -139,8 +141,7 @@
     },
     "recordingInterrupted": {
       "title": "recording was interrupted",
-      "message": "something cut that short — want to use what you have?",
-      "useIt": "use what I have"
+      "savedMessage": "something cut that short — what you said is safe and will process in a moment."
     }
   },
   "recording": {
@@ -345,6 +346,10 @@
       "hint": "record something on the talk screen first."
     },
     "saveErrorTitle": "couldn't save",
+    "alreadySaved": {
+      "title": "already saved",
+      "message": "this one was saved before, so nothing new was written. find it in your timeline to make changes."
+    },
     "sensitiveMessage": "sounds like a heavy moment. your words are saved for you only. if you need support right now — in the US, call or text 988.",
     "journalOnlyMessage": "didn't sound like a habit log — saving as a journal entry.",
     "mood": "mood",
