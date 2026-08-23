@@ -233,7 +233,7 @@ export default function ReviewScreen() {
   const [journal, setJournal] = useState(pending?.parsed.polished_text ?? '');
   const [newLabel, setNewLabel] = useState('');
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const [logForYesterday, setLogForYesterday] = useState(false);
+  const [logForYesterday, setLogForYesterday] = useState(pending?.logForYesterday ?? false);
   const [saving, setSaving] = useState(false);
   // Ref, not state (audit B6): two taps in one native event batch both read
   // stale `saving === false`; the ref flips synchronously on the first.

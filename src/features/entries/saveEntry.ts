@@ -20,6 +20,11 @@ export type SaveEntryInput = {
    *  recorded in Tokyo and saved after landing in LA still files under its
    *  Tokyo day. Undefined → device zone. */
   timezone?: string;
+  /** Machine-initiated saves only (outbox drain): the identity these words
+   *  belong to. The save_entry RPC refuses if the arriving session is anyone
+   *  else — a sign-out racing the drain must never write into the next
+   *  account (re-verify gate). */
+  expectedUserId?: string;
   /** Edge case 13: entries confirmed between midnight and 4am can belong to yesterday. */
   logForYesterday?: boolean;
 };
@@ -37,6 +42,7 @@ export function buildSaveEntryArgs(input: SaveEntryInput): {
   return {
     p_entry: {
       client_id: input.clientId,
+      ...(input.expectedUserId ? { expected_user_id: input.expectedUserId } : {}),
       local_date: localDate,
       raw_transcript: input.transcript,
       polished_text: input.polishedText,

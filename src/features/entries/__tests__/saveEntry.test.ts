@@ -122,4 +122,11 @@ describe('buildSaveEntryArgs', () => {
   it('passes null mood through untouched', () => {
     expect(buildSaveEntryArgs(mkInput({ moodScore: null })).p_entry.mood_score).toBeNull();
   });
+
+  it('threads expectedUserId to the RPC identity assertion — and omits it otherwise', () => {
+    const machine = buildSaveEntryArgs(mkInput({ expectedUserId: 'user-1' }));
+    expect(machine.p_entry.expected_user_id).toBe('user-1');
+    const human = buildSaveEntryArgs(mkInput());
+    expect('expected_user_id' in human.p_entry).toBe(false);
+  });
 });

@@ -28,10 +28,15 @@ import { t } from '@/locales/i18n';
 // Network failure → stay pending, no strike (audit W24). Real failures →
 // three strikes spaced by backoff, then degrade to a journal-only draft
 // (words exist) or park as 'stuck' for the user to resolve (audit B23) —
-// never a silent forever-loop, never a strike burned by an event burst.
+// never a silent forever-loop, never a strike burned by an event burst,
+// never a word written under an identity it doesn't belong to.
 
 const MAX_FAILURES = 3;
 const BACKOFF_BASE_MS = 30_000;
+const MAX_BACKOFF_MS = BACKOFF_BASE_MS * 2 ** (MAX_FAILURES - 1); // 120s
+/** Longest the self-scheduling timer will sleep — also the recovery cadence
+ *  if a stored nextAttemptAt is ever slightly ahead of a corrected clock. */
+const MAX_TIMER_MS = 5 * 60_000;
 
 export type DrainDeps = {
   /** Fired after a confirmed payload lands, so the caller can refresh queries. */
@@ -42,13 +47,22 @@ export type DrainDeps = {
 // one drain — a second mounted consumer must not create a second runner.
 let drainInFlight = false;
 
-/** The drain loop, standalone and unit-testable (qa gate). */
-export async function drainOutbox(deps: DrainDeps = {}): Promise<void> {
-  if (drainInFlight) return;
+function isDue(item: OutboxItem, now: number): boolean {
+  const at = item.nextAttemptAt ?? 0;
+  // A nextAttemptAt beyond any real backoff horizon is clock-skew damage
+  // (an RTC that read 2050 before NTP corrected it — re-verify gate): treat
+  // it as due rather than stranding the item for decades.
+  return at <= now || at > now + MAX_BACKOFF_MS * 2;
+}
+
+/** The drain loop, standalone and unit-testable (qa gate).
+ *  Returns false only when another drain already owns the pass. */
+export async function drainOutbox(deps: DrainDeps = {}): Promise<boolean> {
+  if (drainInFlight) return false;
   drainInFlight = true;
   try {
     const net = await NetInfo.fetch();
-    if (net.isConnected === false) return;
+    if (net.isConnected === false) return true;
 
     const {
       data: { session },
@@ -56,26 +70,42 @@ export async function drainOutbox(deps: DrainDeps = {}): Promise<void> {
     const currentUser = session?.user.id;
     // Mid re-auth (sign-out → fresh anonymous bootstrap) there is briefly no
     // session; everything below needs an identity — wait, don't strike.
-    if (!currentUser) return;
+    if (!currentUser) return true;
 
     const now = Date.now();
     for (const item of getOutboxItems().filter(
-      (i) => i.status === 'pending' && (i.nextAttemptAt ?? 0) <= now
+      (i) => i.status === 'pending' && isDue(i, now)
     )) {
-      // Never process another identity's words (audit B4 / reliability gate):
-      // skip silently, no strike — clearOutbox on sign-out is the belt, this
-      // check is the suspenders for any path that missed it.
-      if (item.userId && item.userId !== currentUser) continue;
+      // The snapshot may be stale (re-verify gate): clearOutbox on a
+      // sign-out, or a user discard, can empty the queue while an earlier
+      // iteration awaits a slow upload. A removed item must not be touched.
+      if (!getOutboxItems().some((i) => i.id === item.id)) continue;
+      // A leftover from an identity that already left this phone (a
+      // clearOutbox whose persist failed, then an app kill): finish the job
+      // it started — remove item and audio — rather than skipping forever
+      // behind a permanently-stuck chip (audit B4; re-verify gate).
+      if (item.userId && item.userId !== currentUser) {
+        await removeItem(item.id).catch(() => {});
+        continue;
+      }
       // A confirmed payload writes with no human in the loop; without a
       // stamped owner it must never write at all.
       if (item.kind === 'confirmed' && !item.userId) continue;
       try {
         if (item.kind === 'confirmed') {
           // Already reviewed and confirmed (audit W25) — no second review
-          // gate, just the save it was promised. saveEntry is idempotent on
-          // the payload's clientId, so a crash between save and remove
-          // cannot double-write.
+          // gate, just the save it was promised. Idempotent on the payload's
+          // clientId, so a crash between save and remove cannot double-write.
           if (item.savePayload) {
+            // Re-check the LIVE session right before writing: the check at
+            // the top of the pass is minutes stale after slow uploads, and a
+            // sign-out in between must not save into the next account
+            // (re-verify gate). The RPC's expected_user_id assertion is the
+            // airtight backstop for the token-attachment race this can't see.
+            const {
+              data: { session: liveSession },
+            } = await supabase.auth.getSession();
+            if (liveSession?.user.id !== item.userId) continue;
             await saveEntry(item.savePayload);
             deps.onEntrySaved?.();
           }
@@ -111,7 +141,7 @@ export async function drainOutbox(deps: DrainDeps = {}): Promise<void> {
           latencyMs,
         });
       } catch (e) {
-        if (isNetworkFailure(e)) return; // back offline — no strike (W24)
+        if (isNetworkFailure(e)) return true; // back offline — no strike (W24)
         // Re-read before deciding (reliability gate): updateItem replaced the
         // array's object, so the loop's `item` may lack a transcript persisted
         // moments ago — parking recoverable words as 'stuck' would offer to
@@ -153,9 +183,14 @@ export async function drainOutbox(deps: DrainDeps = {}): Promise<void> {
         }
       }
     }
+  } catch {
+    // Environment hiccup (NetInfo/session read rejected): items untouched;
+    // the next connectivity/foreground event retries. Never an unhandled
+    // rejection out of a fire-and-forget call site (re-verify gate).
   } finally {
     drainInFlight = false;
   }
+  return true;
 }
 
 export function useOutbox() {
@@ -164,33 +199,41 @@ export function useOutbox() {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const drain = useCallback(async () => {
-    await drainOutbox({
+    const ran = await drainOutbox({
       onEntrySaved: () => queryClient.invalidateQueries({ queryKey: entriesKey }),
     });
-    // Backoff-aware self-scheduling: an item waiting out its delay must retry
-    // even if no connectivity/foreground event happens to fire in time.
+    // An in-flight drain owns the schedule — a no-op pass must not destroy
+    // the pending timer (re-verify gate).
+    if (!ran) return;
+    // Backoff-aware self-scheduling: an item waiting out its delay must
+    // retry even if no connectivity/foreground event fires in time. Only
+    // items with a NUMERIC nextAttemptAt participate (a strike, or an
+    // explicit retryStuck) — identity-orphans and mid-drain enqueues wait
+    // for the next real event instead of spinning this timer.
     if (timerRef.current) clearTimeout(timerRef.current);
     const now = Date.now();
     const waiting = getOutboxItems().filter(
-      (i) =>
-        i.status === 'pending' &&
-        typeof i.nextAttemptAt === 'number' &&
-        i.nextAttemptAt > now
+      (i) => i.status === 'pending' && typeof i.nextAttemptAt === 'number'
     );
     if (waiting.length === 0) return;
     const next = Math.min(...waiting.map((i) => i.nextAttemptAt as number));
+    // Clamp: floor keeps bursts sane; ceiling prevents a 32-bit setTimeout
+    // overflow from a skewed clock turning into a fire-every-tick hot loop.
+    const delay = Math.min(MAX_TIMER_MS, Math.max(1_000, next - now));
     timerRef.current = setTimeout(() => {
       void drain();
-    }, Math.max(1_000, next - now));
+    }, delay);
   }, [queryClient]);
 
-  /** User chose "keep trying" on a stuck item — fresh strikes, immediate drain. */
+  /** User chose "keep trying" on a stuck item — fresh strikes, due now (a
+   *  numeric nextAttemptAt keeps it visible to the self-scheduler even when
+   *  this drain call collides with one already in flight). */
   const retryStuck = useCallback(
     async (id: string) => {
       await updateItem(id, {
         status: 'pending',
         failures: 0,
-        nextAttemptAt: undefined,
+        nextAttemptAt: Date.now(),
       }).catch(() => {});
       void drain();
     },

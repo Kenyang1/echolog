@@ -6,6 +6,7 @@ import type { ParsedEntry } from '@/features/parsing/schema';
 import { getDeviceTimezone } from '@/lib/dates';
 import { newClientId } from '@/lib/ids';
 import { supabase } from '@/lib/supabase';
+import { t } from '@/locales/i18n';
 
 // Offline outbox (SPEC edge case 10): captures that couldn't reach the
 // pipeline wait here — audio MOVED out of the temp cache into the app's
@@ -59,6 +60,9 @@ export type OutboxItem = {
 };
 
 const STORAGE_KEY = 'echolog.outbox.v1';
+/** Item cap (re-verify gate / audit W11 half): the queue is one AsyncStorage
+ *  value rewritten per mutation — it must not grow without bound. */
+const MAX_ITEMS = 50;
 
 let items: OutboxItem[] = [];
 let loaded = false;
@@ -69,11 +73,18 @@ function notify(): void {
 }
 
 /** No `.catch(() => {})` here (audit B10): if this write fails, the caller
- *  must find out — "saved offline" would otherwise be a lie. Mutators update
- *  memory and notify BEFORE persisting, so even on a failed write the item
- *  stays alive (and drainable) for the rest of the session. */
+ *  must find out — "saved offline" would otherwise be a lie. Every enqueue
+ *  ROLLS BACK its in-memory item on a failed write (re-verify gate): the
+ *  caller's recovery UI owns the words, and a shadow copy that might or
+ *  might not survive a restart is worse than an honest retry offer. */
 async function persist(): Promise<void> {
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+}
+
+function assertCapacity(): void {
+  if (items.length >= MAX_ITEMS) {
+    throw new Error(t('errors.outboxFull'));
+  }
 }
 
 function newOutboxId(): string {
@@ -123,14 +134,19 @@ export function sweepOrphanAudio(): void {
 
 export async function loadOutbox(): Promise<OutboxItem[]> {
   if (loaded) return items;
+  let readOk = true;
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
     items = raw ? (JSON.parse(raw) as OutboxItem[]) : [];
   } catch {
+    // A failed READ is not evidence the queue is empty — and emphatically
+    // not evidence that audio on disk is orphaned (re-verify gate BLOCK):
+    // the record may be readable next launch; deleted audio never is.
     items = [];
+    readOk = false;
   }
   loaded = true;
-  sweepOrphanAudio();
+  if (readOk) sweepOrphanAudio();
   notify();
   return items;
 }
@@ -140,12 +156,13 @@ export async function enqueueVoice(
   durationMs: number,
   capturedAt: number
 ): Promise<void> {
+  assertCapacity();
   const id = newOutboxId();
   const userId = await currentUserId();
   // MOVE, not copy (audit B1): exactly one copy of the user's voice exists
   // afterwards, out of the volatile cache, and the outbox owns its lifecycle.
   // move() throws synchronously; on failure nothing was enqueued and the
-  // caller alerts — the source stays in the OS-managed cache.
+  // caller's retry alert still points at the untouched cache file.
   const source = new File(tempUri);
   const destination = new File(Paths.document, `${id}.m4a`);
   source.move(destination);
@@ -164,17 +181,32 @@ export async function enqueueVoice(
     },
   ];
   notify();
-  // If this write fails the item survives in memory for the session and the
-  // moved file is reclaimed by sweepOrphanAudio() on the next launch.
-  await persist();
+  try {
+    await persist();
+  } catch (e) {
+    // Roll everything back — including the move — so the caller's retry
+    // alert (which closes over the ORIGINAL cache uri) still works
+    // (re-verify gate). If the move-back itself fails, the file stays in
+    // the document dir where the next launch's sweep reclaims it.
+    items = items.filter((i) => i.id !== id);
+    try {
+      destination.move(new File(tempUri));
+    } catch {
+      // sweep territory
+    }
+    notify();
+    throw e;
+  }
 }
 
 export async function enqueueText(text: string, capturedAt: number): Promise<void> {
+  assertCapacity();
+  const id = newOutboxId();
   const userId = await currentUserId();
   items = [
     ...items,
     {
-      id: newOutboxId(),
+      id,
       kind: 'text',
       userId,
       text,
@@ -186,7 +218,15 @@ export async function enqueueText(text: string, capturedAt: number): Promise<voi
     },
   ];
   notify();
-  await persist();
+  try {
+    await persist();
+  } catch (e) {
+    // Roll back: the caller restores the typed draft, and a shadow copy
+    // here would produce a duplicate entry when the user resubmits it.
+    items = items.filter((i) => i.id !== id);
+    notify();
+    throw e;
+  }
 }
 
 /** A voice capture whose transcription already succeeded before the network
@@ -196,11 +236,13 @@ export async function enqueueTranscript(
   durationMs: number,
   capturedAt: number
 ): Promise<void> {
+  assertCapacity();
+  const id = newOutboxId();
   const userId = await currentUserId();
   items = [
     ...items,
     {
-      id: newOutboxId(),
+      id,
       kind: 'voice',
       userId,
       text: transcript,
@@ -212,7 +254,14 @@ export async function enqueueTranscript(
     },
   ];
   notify();
-  await persist();
+  try {
+    await persist();
+  } catch (e) {
+    // Roll back: the caller's recovery alert keeps the transcript alive.
+    items = items.filter((i) => i.id !== id);
+    notify();
+    throw e;
+  }
 }
 
 /** A payload the user already confirmed on Review that only failed on the
@@ -220,6 +269,7 @@ export async function enqueueTranscript(
  *  Idempotent end to end: the payload carries its clientId. Returns the
  *  item id so the caller can reference or remove it. */
 export async function enqueueConfirmed(payload: SaveEntryInput): Promise<string> {
+  assertCapacity();
   const id = newOutboxId();
   const userId = await currentUserId();
   items = [
@@ -233,7 +283,9 @@ export async function enqueueConfirmed(payload: SaveEntryInput): Promise<string>
       timezone: payload.timezone ?? getDeviceTimezone(),
       failures: 0,
       status: 'pending',
-      savePayload: payload,
+      // expectedUserId makes the RPC itself refuse a mismatched session —
+      // the airtight half of the drain's identity check (re-verify gate).
+      savePayload: { ...payload, expectedUserId: payload.expectedUserId ?? userId },
     },
   ];
   notify();

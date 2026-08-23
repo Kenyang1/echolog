@@ -16,6 +16,9 @@ export type PendingEntry = {
   capturedAt: number;
   /** IANA zone the words were captured in (audit W22); undefined → device zone. */
   timezone?: string;
+  /** Edge case 13: preserved across a stuck-confirmed rehydration so an
+   *  explicit "log this for yesterday" choice survives (re-verify gate). */
+  logForYesterday?: boolean;
   source: 'voice' | 'text';
   /** Set when this review came from the offline outbox — save/discard
    *  must clear the outbox item too. */

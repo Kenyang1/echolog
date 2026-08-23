@@ -67,6 +67,9 @@ function pendingFromSavePayload(item: OutboxItem): PendingEntry | null {
     durationMs: typeof p.modelMeta.recording_ms === 'number' ? p.modelMeta.recording_ms : 0,
     capturedAt: p.capturedAt,
     timezone: p.timezone,
+    // An explicit "log this for yesterday" choice survives rehydration
+    // (re-verify gate: silently resetting it reverses a user decision).
+    logForYesterday: p.logForYesterday,
     source: p.source,
     outboxId: item.id,
   };
@@ -163,6 +166,12 @@ export default function TalkScreen() {
     ) => {
       const timezone = getDeviceTimezone();
       const { parsed, model, latencyMs } = await parseTranscript(transcript, capturedAt, timezone);
+      if (getPendingEntry()) {
+        // 1-deep rule (SPEC edge case 17): never overwrite an in-flight
+        // capture. Throwing routes these words into the caller's recovery
+        // alert instead of silently destroying either capture.
+        throw new Error(t('errors.reviewBusy'));
+      }
       setPendingEntry({
         clientId: newClientId(), // idempotency key for the eventual save (B6)
         transcript,
@@ -259,7 +268,22 @@ export default function TalkScreen() {
               await enqueueVoice(result.uri, result.durationMs, result.startedAt);
               Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
             } catch {
-              Alert.alert(t('outbox.saveFailed.title'), t('outbox.saveFailed.message'));
+              // enqueueVoice rolled the move back, so result.uri is still
+              // valid — offer the retry instead of stranding the take
+              // (re-verify gate).
+              Alert.alert(
+                t('outbox.saveFailed.title'),
+                t('outbox.saveFailed.message'),
+                [
+                  { text: t('common.tryAgain'), onPress: () => void runVoicePipeline(result) },
+                  {
+                    text: t('common.discard'),
+                    style: 'cancel',
+                    onPress: () => discardRecording(result.uri),
+                  },
+                ],
+                { cancelable: false }
+              );
             }
             return;
           }
@@ -366,7 +390,22 @@ export default function TalkScreen() {
             );
             void outbox.drain();
           } catch {
-            Alert.alert(t('outbox.saveFailed.title'), t('outbox.saveFailed.message'));
+            // enqueueVoice rolled back, so the cache file is intact — the
+            // direct pipeline is a real recovery, not a dead end
+            // (re-verify gate: this branch must not strand the words).
+            Alert.alert(
+              t('outbox.saveFailed.title'),
+              t('outbox.saveFailed.message'),
+              [
+                { text: t('common.tryAgain'), onPress: () => void runVoicePipeline(result) },
+                {
+                  text: t('common.discard'),
+                  style: 'cancel',
+                  onPress: () => discardRecording(result.uri),
+                },
+              ],
+              { cancelable: false }
+            );
           }
         })();
         return;

@@ -138,17 +138,34 @@ describe('loadOutbox', () => {
   });
 });
 
-describe('persistence failure (B10)', () => {
+describe('persistence failure (B10 + re-verify gate)', () => {
   it('propagates the write error instead of swallowing it', async () => {
     AsyncStorage.setItem.mockRejectedValueOnce(new Error('disk full'));
     await expect(store.enqueueText('honest failure', 1)).rejects.toThrow('disk full');
   });
 
-  it('keeps a capture alive in memory even when the write failed', async () => {
+  it('rolls the item back — the caller\'s recovery UI owns the words', async () => {
     AsyncStorage.setItem.mockRejectedValueOnce(new Error('disk full'));
-    await store.enqueueText('still drainable', 1).catch(() => {});
-    expect(store.getOutboxItems()).toHaveLength(1);
-    expect(store.getOutboxItems()[0].text).toBe('still drainable');
+    await store.enqueueText('restored to the draft', 1).catch(() => {});
+    // A shadow copy would duplicate the entry when the user resubmits the
+    // restored draft.
+    expect(store.getOutboxItems()).toHaveLength(0);
+  });
+
+  it('enqueueVoice moves the audio BACK so the retry alert still points at it', async () => {
+    AsyncStorage.setItem.mockRejectedValueOnce(new Error('disk full'));
+    await store.enqueueVoice('file:///cache/take.m4a', 5_000, 1).catch(() => {});
+    expect(store.getOutboxItems()).toHaveLength(0);
+    expect(mockMoved).toHaveLength(2); // there and back again
+    expect(mockMoved[1]).toMatch(/-> file:\/\/\/cache\/take\.m4a$/);
+  });
+});
+
+describe('capacity cap (audit W11 half)', () => {
+  it('refuses the 51st item with a user-explainable error', async () => {
+    for (let i = 0; i < 50; i++) await store.enqueueText(`note ${i}`, i);
+    await expect(store.enqueueText('one too many', 99)).rejects.toThrow();
+    expect(store.getOutboxItems()).toHaveLength(50);
   });
 });
 
@@ -166,6 +183,17 @@ describe('enqueueVoice (B1)', () => {
 });
 
 describe('sweepOrphanAudio (privacy gate)', () => {
+  it('NEVER runs off a failed queue read — an unreadable record is not an orphaned file', async () => {
+    // Re-verify gate BLOCK: a transient AsyncStorage failure at launch must
+    // not turn every queued recording into "orphans" and destroy them.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { File } = require('expo-file-system');
+    mockDirListing.push(new File('file:///doc/ob-precious-words.m4a'));
+    AsyncStorage.getItem.mockRejectedValueOnce(new Error('db locked'));
+    await expect(store.loadOutbox()).resolves.toEqual([]);
+    expect(mockDeleted).toHaveLength(0); // the audio outlives the bad read
+  });
+
   it('deletes ob-*.m4a files no queue item owns, and nothing else', async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { File } = require('expo-file-system');
@@ -207,7 +235,7 @@ describe('removeItem', () => {
 });
 
 describe('enqueueConfirmed (W25)', () => {
-  it('stores the reviewed payload verbatim, stamped with its owner', async () => {
+  it('stores the reviewed payload stamped with its owner, inside and out', async () => {
     const id = await store.enqueueConfirmed(CONFIRMED_PAYLOAD);
     const [item] = store.getOutboxItems();
     expect(item.id).toBe(id);
@@ -215,7 +243,9 @@ describe('enqueueConfirmed (W25)', () => {
     expect(item.status).toBe('pending');
     expect(item.userId).toBe('user-1');
     expect(item.capturedAt).toBe(99);
-    expect(item.savePayload).toEqual(CONFIRMED_PAYLOAD);
+    // expectedUserId makes the save_entry RPC itself refuse a mismatched
+    // session (re-verify gate) — every other field passes through verbatim.
+    expect(item.savePayload).toEqual({ ...CONFIRMED_PAYLOAD, expectedUserId: 'user-1' });
   });
 
   it('rolls the in-memory copy back when the write fails — the words are still on screen', async () => {

@@ -223,23 +223,53 @@ describe('re-entrancy (EC17)', () => {
 });
 
 describe('confirmed payloads (W25 + B4)', () => {
-  it('saves verbatim, removes the item, and reports the save', async () => {
+  it('saves verbatim (owner-stamped), removes the item, and reports the save', async () => {
     const onEntrySaved = jest.fn();
     await store.enqueueConfirmed(CONFIRMED_PAYLOAD);
     await outbox.drainOutbox({ onEntrySaved });
-    expect(saveEntryMock).toHaveBeenCalledWith(CONFIRMED_PAYLOAD);
+    expect(saveEntryMock).toHaveBeenCalledWith({
+      ...CONFIRMED_PAYLOAD,
+      expectedUserId: 'user-1',
+    });
     expect(onEntrySaved).toHaveBeenCalledTimes(1);
     expect(store.getOutboxItems()).toHaveLength(0);
   });
 
-  it("NEVER writes another identity's payload — skipped without a strike", async () => {
+  it("NEVER writes another identity's leftovers — removed, never saved", async () => {
     await store.enqueueConfirmed(CONFIRMED_PAYLOAD); // enqueued as user-1
     getSessionMock.mockResolvedValue({ data: { session: { user: { id: 'user-2' } } } });
     await outbox.drainOutbox();
+    // A cross-identity leftover means clearOutbox raced a kill: the drain
+    // finishes that clear (audit B4) instead of leaving a stuck chip.
     expect(saveEntryMock).not.toHaveBeenCalled();
-    const [item] = store.getOutboxItems();
-    expect(item.status).toBe('pending');
-    expect(item.failures ?? 0).toBe(0);
+    expect(store.getOutboxItems()).toHaveLength(0);
+  });
+
+  it('a MID-DRAIN sign-out cannot leak the payload into the next account (re-verify gate)', async () => {
+    // First item blocks on a slow upload; the identity switch lands DURING
+    // that await — deterministically after the top-of-pass session check has
+    // already read user-1 — and the loop's stale snapshot then reaches the
+    // confirmed item. Only the live re-check can catch this.
+    let release!: (v: string) => void;
+    api.parseTranscript.mockResolvedValue({ parsed: PARSED, model: 'm', latencyMs: 5 });
+    const uploadStarted = new Promise<void>((started) => {
+      api.transcribeAudio.mockImplementation(() => {
+        getSessionMock.mockResolvedValue({
+          data: { session: { user: { id: 'user-2' } } },
+        });
+        started();
+        return new Promise<string>((r) => (release = r));
+      });
+    });
+    await store.enqueueVoice('file:///cache/a.m4a', 5_000, 1);
+    await store.enqueueConfirmed(CONFIRMED_PAYLOAD);
+    const pass = outbox.drainOutbox();
+    await uploadStarted;
+    release('words');
+    await pass;
+    expect(saveEntryMock).not.toHaveBeenCalled();
+    const confirmed = store.getOutboxItems().find((i) => i.kind === 'confirmed');
+    expect(confirmed?.status).toBe('pending'); // skipped, no strike, no removal mid-race
   });
 
   it('waits (no strike) when there is no session at all', async () => {
@@ -248,5 +278,19 @@ describe('confirmed payloads (W25 + B4)', () => {
     await outbox.drainOutbox();
     expect(saveEntryMock).not.toHaveBeenCalled();
     expect(store.getOutboxItems()[0].status).toBe('pending');
+  });
+});
+
+describe('clock-skew sanitation (re-verify gate)', () => {
+  it('treats an absurdly future nextAttemptAt as due now, not as a decades-long park', async () => {
+    api.transcribeAudio.mockResolvedValue('words');
+    api.parseTranscript.mockResolvedValue({ parsed: PARSED, model: 'm', latencyMs: 5 });
+    await store.enqueueVoice('file:///cache/a.m4a', 5_000, 1);
+    const [item] = store.getOutboxItems();
+    // A strike taken under a wrong RTC (year-2050 clock), then NTP corrects.
+    await store.updateItem(item.id, { nextAttemptAt: Date.now() + 10 ** 12 });
+    await outbox.drainOutbox();
+    expect(api.transcribeAudio).toHaveBeenCalledTimes(1);
+    expect(store.getOutboxItems()[0].status).toBe('ready');
   });
 });

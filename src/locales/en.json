@@ -54,7 +54,9 @@
     "recordingRead": "could not read the recording",
     "unexpectedTranscribeResponse": "unexpected transcribe response",
     "unexpectedParseResponse": "unexpected parse response",
-    "emptyTranscript": "couldn't hear any words in that one"
+    "emptyTranscript": "couldn't hear any words in that one",
+    "outboxFull": "this phone's queue is full — process some saved notes first",
+    "reviewBusy": "another note is mid-review — finish that one first"
   },
   "formats": {
     "listSeparator": " · ",

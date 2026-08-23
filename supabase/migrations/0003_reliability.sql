@@ -37,6 +37,16 @@ declare
   v_inserted boolean;
   v_labels   text[];
 begin
+  -- Airtight identity assertion for machine-initiated saves (the outbox
+  -- drain stamps the owner it enqueued for): if the session that reaches us
+  -- belongs to anyone else — a sign-out raced the drain and no client-side
+  -- check can outrun token attachment — refuse instead of writing another
+  -- user's words into this account.
+  if p_entry ? 'expected_user_id'
+     and (p_entry->>'expected_user_id')::uuid is distinct from auth.uid() then
+    raise exception 'identity mismatch';
+  end if;
+
   -- Input bounds: cheap guards against unmetered work from a direct caller.
   -- The app sends a handful of logs and at most 3 labels.
   if jsonb_array_length(coalesce(p_logs, '[]'::jsonb)) > 50 then

@@ -83,7 +83,12 @@ export function useRecorder(
   // didFinish/encodeErrorDidOccur (an incoming call pauses and auto-resumes
   // without an event — that take simply continues, words intact); Android
   // additionally reports MediaRecorder errors here.
+  // iOS may no-op a stop() on an errored session, so the status event's own
+  // url (populated by the delegate) is the most direct pointer to whatever
+  // audio survived — kept as a fallback for endTake's uri read.
+  const statusUrlRef = useRef<string | null>(null);
   const statusListener = useCallback((status: RecordingStatus) => {
+    if (status.url) statusUrlRef.current = status.url;
     if (phaseRef.current !== 'recording' || finishingRef.current) return;
     if (status.hasError || status.isFinished) {
       endTakeRef.current(true);
@@ -130,8 +135,10 @@ export function useRecorder(
       return 'ok';
     } catch (e) {
       // A failed record() can leave the native recorder prepared; without a
-      // reset the next start() throws AlreadyPrepared forever on Android
-      // (SDK 54 gate) — stop() has no state guard and always resets.
+      // reset the next start() throws AlreadyPrepared forever on Android,
+      // whose stop() always runs reset() in a finally. (iOS stop() guards on
+      // recording state and may no-op — harmless there, since iOS re-prepare
+      // builds a fresh recorder.)
       try {
         await recorder.stop();
       } catch {
@@ -175,7 +182,7 @@ export function useRecorder(
       // counts as a take.
       let uri: string | null = null;
       try {
-        uri = recorder.uri;
+        uri = recorder.uri || statusUrlRef.current;
         if (uri) {
           const file = new File(uri);
           if (!file.exists || (file.size ?? 0) === 0) uri = null;
