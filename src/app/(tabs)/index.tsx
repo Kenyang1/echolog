@@ -13,7 +13,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth, useIsAnonymous } from '@/features/auth/AuthProvider';
 import { consumeSaveCelebration } from '@/features/entries/celebrate';
 import { todayEntryCount, todaySummaryChips, useEntries } from '@/features/entries/queries';
-import { enqueueText, enqueueTranscript, enqueueVoice } from '@/features/outbox/outboxStore';
+import {
+  enqueueText,
+  enqueueTranscript,
+  enqueueVoice,
+  removeItem as removeOutboxItem,
+  type OutboxItem,
+} from '@/features/outbox/outboxStore';
 import { useOutbox } from '@/features/outbox/useOutbox';
 import {
   isNetworkFailure,
@@ -21,16 +27,62 @@ import {
   PipelineError,
   transcribeAudio,
 } from '@/features/parsing/api';
-import { setPendingEntry } from '@/features/parsing/pendingEntry';
+import {
+  getPendingEntry,
+  setPendingEntry,
+  type PendingEntry,
+} from '@/features/parsing/pendingEntry';
 import { consumeRetryDraft } from '@/features/parsing/retryDraft';
 import { journalOnlyEntry } from '@/features/parsing/schema';
+import { discardRecording } from '@/features/recording/audioFiles';
 import { RecordingOverlay } from '@/features/recording/RecordingOverlay';
 import { useRecorder, type RecordingResult } from '@/features/recording/useRecorder';
 import { TypeOverlay } from '@/features/typing/TypeOverlay';
-import { eyebrowDate } from '@/lib/dates';
+import { eyebrowDate, getDeviceTimezone } from '@/lib/dates';
+import { newClientId } from '@/lib/ids';
 import { tick } from '@/lib/haptics';
 import { t } from '@/locales/i18n';
 import { colors, controls, fonts, radii, shadows, spacing, type } from '@/theme/tokens';
+
+/** Rehydrate a stuck 'confirmed' outbox item back into the review gate so
+ *  the user can see their words before deciding its fate (reliability gate:
+ *  blind-discarding a fully reviewed entry is not an informed choice). */
+function pendingFromSavePayload(item: OutboxItem): PendingEntry | null {
+  const p = item.savePayload;
+  if (!p) return null;
+  return {
+    clientId: p.clientId,
+    transcript: p.transcript,
+    parsed: {
+      is_loggable: true,
+      sensitive: p.sensitive,
+      logs: p.logs,
+      mood_score: p.moodScore,
+      mood_labels: p.moodLabels,
+      polished_text: p.polishedText,
+      reflection: typeof p.modelMeta.reflection === 'string' ? p.modelMeta.reflection : '',
+    },
+    model: typeof p.modelMeta.model === 'string' ? p.modelMeta.model : 'outbox',
+    latencyMs: typeof p.modelMeta.latency_ms === 'number' ? p.modelMeta.latency_ms : 0,
+    durationMs: typeof p.modelMeta.recording_ms === 'number' ? p.modelMeta.recording_ms : 0,
+    capturedAt: p.capturedAt,
+    timezone: p.timezone,
+    // An explicit "log this for yesterday" choice survives rehydration
+    // (re-verify gate: silently resetting it reverses a user decision).
+    logForYesterday: p.logForYesterday,
+    source: p.source,
+    outboxId: item.id,
+  };
+}
+
+/** Enqueue failures usually mean storage trouble, but a full queue carries
+ *  its own accurate guidance — the specific message must not be swallowed
+ *  by the generic one (copy gate). */
+function enqueueFailureMessage(e: unknown): string {
+  return e instanceof Error && e.message === t('errors.outboxFull')
+    ? e.message
+    : t('outbox.saveFailed.message');
+}
 
 export default function TalkScreen() {
   const auth = useAuth();
@@ -72,7 +124,7 @@ export default function TalkScreen() {
           t('talk.accountNudge.title'),
           t('talk.accountNudge.message'),
           [
-            { text: t('talk.accountNudge.notNow'), style: 'cancel' },
+            { text: t('common.notNow'), style: 'cancel' },
             {
               text: t('talk.accountNudge.createAccount'),
               onPress: () => router.push('/auth?mode=signup'),
@@ -110,17 +162,34 @@ export default function TalkScreen() {
   );
 
   /** Parse + hand off to Review. Throws on failure so callers can offer
-   *  recovery — the transcript itself is never lost (SPEC §7). */
+   *  recovery — the transcript itself is never lost (SPEC §7).
+   *  `capturedAt` is when the words were spoken (record start for voice —
+   *  audit W23), never "now": a 23:58 take finishing at 00:01 must file
+   *  under the right day. */
   const parseAndReview = useCallback(
-    async (transcript: string, source: 'voice' | 'text', durationMs: number) => {
-      const { parsed, model, latencyMs } = await parseTranscript(transcript);
+    async (
+      transcript: string,
+      source: 'voice' | 'text',
+      durationMs: number,
+      capturedAt: number
+    ) => {
+      const timezone = getDeviceTimezone();
+      const { parsed, model, latencyMs } = await parseTranscript(transcript, capturedAt, timezone);
+      if (getPendingEntry()) {
+        // 1-deep rule (SPEC edge case 17): never overwrite an in-flight
+        // capture. Throwing routes these words into the caller's recovery
+        // alert instead of silently destroying either capture.
+        throw new Error(t('errors.reviewBusy'));
+      }
       setPendingEntry({
+        clientId: newClientId(), // idempotency key for the eventual save (B6)
         transcript,
         parsed,
         model,
         latencyMs,
         durationMs,
-        capturedAt: Date.now(),
+        capturedAt,
+        timezone,
         source,
       });
       if (source === 'text') setTypeClearSignal((n) => n + 1);
@@ -130,20 +199,30 @@ export default function TalkScreen() {
   );
 
   const offerParseRecovery = useCallback(
-    (transcript: string, source: 'voice' | 'text', durationMs: number, message: string) => {
-      Alert.alert(t('talk.parseRecovery.title'), message, [
+    (
+      transcript: string,
+      source: 'voice' | 'text',
+      durationMs: number,
+      capturedAt: number,
+      message: string,
+      /** A busy review slot or a storage failure is not a parse failure —
+       *  callers pass an honest title for those (copy gate). */
+      title?: string
+    ) => {
+      Alert.alert(title ?? t('talk.parseRecovery.title'), message, [
         {
           text: t('common.tryAgain'),
           onPress: async () => {
             if (busyRef.current) return;
             setBusy(true);
             try {
-              await parseAndReview(transcript, source, durationMs);
+              await parseAndReview(transcript, source, durationMs, capturedAt);
             } catch (e) {
               offerParseRecovery(
                 transcript,
                 source,
                 durationMs,
+                capturedAt,
                 e instanceof Error ? e.message : t('common.stillNotWorking')
               );
             } finally {
@@ -154,13 +233,21 @@ export default function TalkScreen() {
         {
           text: t('talk.parseRecovery.saveAsJournal'),
           onPress: () => {
+            if (busyRef.current || getPendingEntry()) {
+              // The 1-deep slot is occupied (SPEC edge case 17) — never
+              // clobber it; keep the words alive by re-offering.
+              offerParseRecovery(transcript, source, durationMs, capturedAt, message);
+              return;
+            }
             setPendingEntry({
+              clientId: newClientId(),
               transcript,
               parsed: journalOnlyEntry(transcript),
               model: 'fallback',
               latencyMs: 0,
               durationMs,
-              capturedAt: Date.now(),
+              capturedAt,
+              timezone: getDeviceTimezone(),
               source,
             });
             if (source === 'text') setTypeClearSignal((n) => n + 1);
@@ -168,7 +255,9 @@ export default function TalkScreen() {
           },
         },
         { text: t('common.discard'), style: 'cancel' },
-      ]);
+        // Not dismissable: the words exist only in this alert's closure —
+        // an Android back-tap must not silently destroy them (privacy gate).
+      ], { cancelable: false });
     },
     [parseAndReview, setBusy]
   );
@@ -178,45 +267,115 @@ export default function TalkScreen() {
       if (busyRef.current) return;
       setBusy(true);
       try {
-        const transcript = await transcribeAudio(result.uri);
-        if (!transcript) {
+        let transcript: string;
+        try {
+          transcript = await transcribeAudio(result.uri);
+        } catch (e) {
+          if (isNetworkFailure(e)) {
+            // Offline: the capture waits in the outbox and processes itself
+            // when the network returns (SPEC edge case 10). The enqueue gets
+            // its own try/catch (B7/B10): if storage refuses, the user hears
+            // the truth instead of a success toast over silent loss.
+            try {
+              await enqueueVoice(result.uri, result.durationMs, result.startedAt);
+              Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
+            } catch (enqueueError) {
+              // enqueueVoice rolled the move back, so result.uri is still
+              // valid — offer the retry instead of stranding the take
+              // (re-verify gate).
+              Alert.alert(
+                t('outbox.saveFailed.title'),
+                enqueueFailureMessage(enqueueError),
+                [
+                  { text: t('common.tryAgain'), onPress: () => void runVoicePipeline(result) },
+                  {
+                    text: t('common.discard'),
+                    style: 'cancel',
+                    onPress: () => discardRecording(result.uri),
+                  },
+                ],
+                { cancelable: false }
+              );
+            }
+            return;
+          }
+          // Transcription failed — the audio file still exists, so retry
+          // works; discarding deletes it (B1). Not dismissable: the file's
+          // fate must be decided, not abandoned (privacy gate).
           Alert.alert(
-            t('talk.emptyRecording.title'),
-            t('talk.emptyRecording.message')
+            t('talk.transcriptionError.title'),
+            e instanceof PipelineError ? e.message : t('common.somethingWentWrongTryAgain'),
+            [
+              { text: t('common.tryAgain'), onPress: () => void runVoicePipeline(result) },
+              {
+                text: t('common.discard'),
+                style: 'cancel',
+                onPress: () => discardRecording(result.uri),
+              },
+            ],
+            { cancelable: false }
           );
           return;
         }
+        if (!transcript.trim()) {
+          // Empty STT output is retryable (audit B9, foreground half): the
+          // audio is the only copy of the words — it stays until the user
+          // decides. Deleting first was the reliability gate's top find.
+          Alert.alert(
+            t('talk.emptyRecording.title'),
+            t('talk.emptyRecording.message'),
+            [
+              { text: t('common.tryAgain'), onPress: () => void runVoicePipeline(result) },
+              {
+                text: t('common.discard'),
+                style: 'cancel',
+                onPress: () => discardRecording(result.uri),
+              },
+            ],
+            { cancelable: false }
+          );
+          return;
+        }
+        // Transcript in hand — the audio has served its purpose. Delete it
+        // (SPEC §9.1 "transcribe, then delete"; audit B1).
+        discardRecording(result.uri);
         try {
-          await parseAndReview(transcript, 'voice', result.durationMs);
+          await parseAndReview(transcript, 'voice', result.durationMs, result.startedAt);
         } catch (e) {
           if (isNetworkFailure(e)) {
-            await enqueueTranscript(transcript, result.durationMs);
-            Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
+            try {
+              await enqueueTranscript(transcript, result.durationMs, result.startedAt);
+              Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
+            } catch (enqueueError) {
+              // Storage refused too — keep the words alive in the recovery
+              // loop instead of pretending they were saved.
+              offerParseRecovery(
+                transcript,
+                'voice',
+                result.durationMs,
+                result.startedAt,
+                enqueueFailureMessage(enqueueError),
+                t('outbox.saveFailed.title')
+              );
+            }
             return;
           }
           offerParseRecovery(
             transcript,
             'voice',
             result.durationMs,
-            e instanceof Error ? e.message : t('common.somethingWentWrong')
+            result.startedAt,
+            e instanceof Error ? e.message : t('common.somethingWentWrong'),
+            e instanceof Error && e.message === t('errors.reviewBusy')
+              ? t('common.somethingWentWrong')
+              : undefined
           );
         }
       } catch (e) {
-        if (isNetworkFailure(e)) {
-          // Offline: the capture waits in the outbox and processes itself
-          // when the network returns (SPEC edge case 10).
-          await enqueueVoice(result.uri, result.durationMs);
-          Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
-          return;
-        }
-        // Transcription failed — the audio file still exists, so retry works.
+        // Last-ditch (B7): nothing in the pipeline may die silently.
         Alert.alert(
-          t('talk.transcriptionError.title'),
-          e instanceof PipelineError ? e.message : t('common.somethingWentWrongTryAgain'),
-          [
-            { text: t('common.tryAgain'), onPress: () => runVoicePipeline(result) },
-            { text: t('common.discard'), style: 'cancel' },
-          ]
+          t('common.somethingWentWrong'),
+          e instanceof Error ? e.message : undefined
         );
       } finally {
         setBusy(false);
@@ -229,15 +388,60 @@ export default function TalkScreen() {
     (result: RecordingResult) => {
       setOverlayOpen(false);
       if (result.tooShort) {
+        discardRecording(result.uri); // B1: dead takes leave no audio behind
         Alert.alert(t('talk.emptyRecording.title'), t('talk.emptyRecording.tooShort'));
         return;
       }
-      runVoicePipeline(result);
+      if (result.interrupted) {
+        // Edge case 11: the OS cut the take short (call, backgrounding). The
+        // partial's custody moves to DISK immediately — held only in an Alert
+        // callback it would die with a suspended app (privacy + reliability
+        // gates). The outbox transcribes it and offers it for review.
+        void (async () => {
+          try {
+            await enqueueVoice(result.uri, result.durationMs, result.startedAt);
+            Alert.alert(
+              t('talk.recordingInterrupted.title'),
+              t('talk.recordingInterrupted.savedMessage')
+            );
+            void outbox.drain();
+          } catch (enqueueError) {
+            // enqueueVoice rolled back, so the cache file is intact — the
+            // direct pipeline is a real recovery, not a dead end
+            // (re-verify gate: this branch must not strand the words).
+            Alert.alert(
+              t('outbox.saveFailed.title'),
+              enqueueFailureMessage(enqueueError),
+              [
+                { text: t('common.tryAgain'), onPress: () => void runVoicePipeline(result) },
+                {
+                  text: t('common.discard'),
+                  style: 'cancel',
+                  onPress: () => discardRecording(result.uri),
+                },
+              ],
+              { cancelable: false }
+            );
+          }
+        })();
+        return;
+      }
+      void runVoicePipeline(result);
     },
-    [runVoicePipeline]
+    [runVoicePipeline, outbox]
   );
 
-  const recorder = useRecorder(handleFinish);
+  // B8: a take that ends with no recoverable audio unsticks the overlay and
+  // says so — never a frozen timer over a silent loss.
+  const handleRecorderError = useCallback((message: string | null) => {
+    setOverlayOpen(false);
+    Alert.alert(
+      t('talk.recordingStopError.title'),
+      message ?? t('talk.recordingStopError.message')
+    );
+  }, []);
+
+  const recorder = useRecorder(handleFinish, handleRecorderError);
 
   const startRecording = useCallback(async () => {
     if (busyRef.current) return;
@@ -272,40 +476,101 @@ export default function TalkScreen() {
   }, []);
 
   const reviewNextOutbox = useCallback(() => {
+    // W26: the fourth entry point into the 1-deep review slot gets the same
+    // guards as the other three — never clobber an in-flight capture.
+    if (busyRef.current || getPendingEntry()) return;
     const item = outbox.ready[0];
-    if (!item?.parsed) return;
+    if (!item?.parsed || item.kind === 'confirmed') return;
     setPendingEntry({
+      // The outbox id doubles as the idempotency key (B6): it survives an
+      // app kill, so a resurrected item's re-save dedupes server-side.
+      clientId: item.id,
       transcript: item.transcript ?? item.text ?? '',
       parsed: item.parsed,
       model: item.model ?? 'outbox',
       latencyMs: item.latencyMs ?? 0,
       durationMs: item.durationMs,
       capturedAt: item.capturedAt,
+      timezone: item.timezone,
       source: item.kind,
       outboxId: item.id,
     });
     router.push('/review');
   }, [outbox.ready]);
 
+  // B23: a stuck item is the user's call — keep trying or let it go, with
+  // the audio (if any) deleted only on their explicit choice. A stuck
+  // CONFIRMED item holds a fully reviewed entry, so it reopens in the review
+  // gate instead of offering a blind discard (reliability gate).
+  const handleStuck = useCallback(() => {
+    const item = outbox.stuck[0];
+    if (!item) return;
+    if (item.kind === 'confirmed' && item.savePayload) {
+      Alert.alert(t('outbox.stuck.title'), t('outbox.stuck.confirmedMessage'), [
+        {
+          text: t('outbox.stuck.openIt'),
+          onPress: () => {
+            if (busyRef.current || getPendingEntry()) return;
+            const pending = pendingFromSavePayload(item);
+            if (!pending) return;
+            setPendingEntry(pending);
+            router.push('/review');
+          },
+        },
+        {
+          text: t('outbox.stuck.keepTrying'),
+          onPress: () => void outbox.retryStuck(item.id),
+        },
+        { text: t('common.notNow'), style: 'cancel' },
+      ]);
+      return;
+    }
+    Alert.alert(t('outbox.stuck.title'), t('outbox.stuck.message'), [
+      {
+        text: t('outbox.stuck.keepTrying'),
+        onPress: () => void outbox.retryStuck(item.id),
+      },
+      {
+        text: t('common.discard'),
+        style: 'destructive',
+        onPress: () => void removeOutboxItem(item.id).catch(() => {}),
+      },
+      { text: t('common.notNow'), style: 'cancel' },
+    ]);
+  }, [outbox]);
+
   const handleTypeSubmit = useCallback(
     async (text: string) => {
       if (busyRef.current) return;
+      const capturedAt = Date.now();
       setTypeOpen(false);
       setBusy(true);
       try {
-        await parseAndReview(text, 'text', 0);
+        await parseAndReview(text, 'text', 0, capturedAt);
       } catch (e) {
         if (isNetworkFailure(e)) {
-          await enqueueText(text);
-          setTypeClearSignal((n) => n + 1); // the words are safe in the outbox
-          Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
+          try {
+            await enqueueText(text, capturedAt);
+            setTypeClearSignal((n) => n + 1); // the words are safe in the outbox
+            Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
+          } catch (enqueueError) {
+            // Storage refused (B10): put the words back where the user can
+            // see them instead of toasting a success that didn't happen.
+            setTypeDraft((prev) => ({ text, signal: (prev?.signal ?? 0) + 1 }));
+            setTypeOpen(true);
+            Alert.alert(t('outbox.saveFailed.title'), enqueueFailureMessage(enqueueError));
+          }
           return;
         }
         offerParseRecovery(
           text,
           'text',
           0,
-          e instanceof Error ? e.message : t('common.somethingWentWrong')
+          capturedAt,
+          e instanceof Error ? e.message : t('common.somethingWentWrong'),
+          e instanceof Error && e.message === t('errors.reviewBusy')
+            ? t('common.somethingWentWrong')
+            : undefined
         );
       } finally {
         setBusy(false);
@@ -358,6 +623,16 @@ export default function TalkScreen() {
                   ? 'outbox.chipPendingOne'
                   : 'outbox.chipPendingMany',
                 { count: outbox.pending.length }
+              )}
+            />
+          </Pressable>
+        ) : null}
+        {outbox.stuck.length > 0 ? (
+          <Pressable onPress={handleStuck}>
+            <Chip
+              label={t(
+                outbox.stuck.length === 1 ? 'outbox.chipStuckOne' : 'outbox.chipStuckMany',
+                { count: outbox.stuck.length }
               )}
             />
           </Pressable>

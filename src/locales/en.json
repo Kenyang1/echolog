@@ -15,6 +15,7 @@
     "done": "done",
     "edit": "edit",
     "logged": "logged",
+    "notNow": "not now",
     "tryAgain": "try again",
     "tryAgainQuestion": "try again?",
     "stillNotWorking": "still not working",
@@ -30,7 +31,20 @@
     "chipReadyOne": "1 ready to review",
     "chipReadyMany": "{{count}} ready to review",
     "chipPendingOne": "1 saved for later",
-    "chipPendingMany": "{{count}} saved for later"
+    "chipPendingMany": "{{count}} saved for later",
+    "chipStuckOne": "1 needs a look",
+    "chipStuckMany": "{{count}} need a look",
+    "saveFailed": {
+      "title": "couldn't keep that safe",
+      "message": "this phone couldn't save that just now — nothing is lost. try again in a moment, or let it go."
+    },
+    "stuck": {
+      "title": "this note won't process",
+      "message": "something keeps going wrong with this one. keep trying, or let it go?",
+      "confirmedMessage": "this note was confirmed but can't reach the server. open it to see your words before deciding.",
+      "keepTrying": "keep trying",
+      "openIt": "open it"
+    }
   },
   "errors": {
     "supabaseNotConfigured": "supabase is not configured — see README setup",
@@ -40,7 +54,10 @@
     "incompleteSave": "save may be incomplete — check your timeline before retrying",
     "recordingRead": "could not read the recording",
     "unexpectedTranscribeResponse": "unexpected transcribe response",
-    "unexpectedParseResponse": "unexpected parse response"
+    "unexpectedParseResponse": "unexpected parse response",
+    "emptyTranscript": "couldn't hear any words in that one",
+    "outboxFull": "this phone's queue is full — process some saved notes first",
+    "reviewBusy": "another note is mid-review — finish that one first"
   },
   "formats": {
     "listSeparator": " · ",
@@ -98,7 +115,6 @@
     "accountNudge": {
       "title": "keep your entries safe",
       "message": "your words live only on this phone right now. a free account keeps them yours if anything happens to it.",
-      "notNow": "not now",
       "createAccount": "create account"
     },
     "parseRecovery": {
@@ -120,6 +136,14 @@
     "recordingStartError": {
       "title": "couldn't start recording",
       "fallback": "something went wrong — try typing instead?"
+    },
+    "recordingStopError": {
+      "title": "couldn't save that take",
+      "message": "the recording didn't come back from the microphone — try again?"
+    },
+    "recordingInterrupted": {
+      "title": "recording was interrupted",
+      "savedMessage": "something cut that short — what you said is safe and will process in a moment."
     }
   },
   "recording": {
@@ -324,6 +348,10 @@
       "hint": "record something on the talk screen first."
     },
     "saveErrorTitle": "couldn't save",
+    "alreadySaved": {
+      "title": "already saved",
+      "message": "this one was saved before, so nothing new was written. find it in your timeline to make changes."
+    },
     "sensitiveMessage": "sounds like a heavy moment. your words are saved for you only. if you need support right now — in the US, call or text 988.",
     "journalOnlyMessage": "didn't sound like a habit log — saving as a journal entry.",
     "mood": "mood",

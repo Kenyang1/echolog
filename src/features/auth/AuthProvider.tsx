@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 
+import { clearOutbox } from '@/features/outbox/outboxStore';
 import { getDeviceTimezone } from '@/lib/dates';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { t } from '@/locales/i18n';
@@ -89,6 +90,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || (!session && event !== 'INITIAL_SESSION')) {
         // The app never runs session-less: boot a fresh anonymous identity.
+        // The outbox goes with the departing user (audit B4/B5): queued words
+        // — including confirmed payloads — must never drain into, or linger
+        // for, whoever holds this phone next. This single hook covers every
+        // sign-out path (settings, account deletion, session revocation).
+        void clearOutbox();
         queryClient.clear();
         lastUserIdRef.current = null;
         setState({ status: 'loading', session: null });
@@ -110,8 +116,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
       if (session) {
         // Identity switch (anonymous → signed-in account): drop the previous
-        // user's cached entries so nothing leaks across identities.
+        // user's cached entries so nothing leaks across identities. Note the
+        // anonymous→email CONVERSION keeps the same id and does not land here,
+        // so a converting user's queued words survive — only a genuine switch
+        // clears them (audit B4).
         if (lastUserIdRef.current && lastUserIdRef.current !== session.user.id) {
+          void clearOutbox();
           queryClient.clear();
           ensureProfile(session).catch(() => {});
         }

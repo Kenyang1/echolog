@@ -1,5 +1,7 @@
-// Hand-written row types matching supabase/migrations/0001_init.sql.
-// Replace with `supabase gen types typescript` output once the CLI is linked.
+// Hand-written row types matching supabase/migrations/0001–0003.
+// Known drift (audit W3): Profile lacks `plan` and there is no Reflection
+// interface for migration 0002. Replace with `supabase gen types typescript`
+// output once the CLI is linked.
 
 export type Category =
   | 'workout'
@@ -22,6 +24,9 @@ export interface Profile {
 export interface Entry {
   id: string;
   user_id: string;
+  /** Client-generated idempotency key (0003_reliability.sql); null on rows
+   *  saved before the migration. */
+  client_id: string | null;
   local_date: string; // YYYY-MM-DD
   raw_transcript: string | null;
   polished_text: string | null;
