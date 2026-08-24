@@ -15,6 +15,7 @@
     "done": "done",
     "edit": "edit",
     "logged": "logged",
+    "notNow": "not now",
     "tryAgain": "try again",
     "tryAgainQuestion": "try again?",
     "stillNotWorking": "still not working",
@@ -35,7 +36,7 @@
     "chipStuckMany": "{{count}} need a look",
     "saveFailed": {
       "title": "couldn't keep that safe",
-      "message": "this phone couldn't write that to storage just now. it stays queued while the app is open — freeing up a little space can help."
+      "message": "this phone couldn't save that just now — nothing is lost. try again in a moment, or let it go."
     },
     "stuck": {
       "title": "this note won't process",
@@ -114,7 +115,6 @@
     "accountNudge": {
       "title": "keep your entries safe",
       "message": "your words live only on this phone right now. a free account keeps them yours if anything happens to it.",
-      "notNow": "not now",
       "createAccount": "create account"
     },
     "parseRecovery": {

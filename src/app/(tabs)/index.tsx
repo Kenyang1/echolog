@@ -75,6 +75,15 @@ function pendingFromSavePayload(item: OutboxItem): PendingEntry | null {
   };
 }
 
+/** Enqueue failures usually mean storage trouble, but a full queue carries
+ *  its own accurate guidance — the specific message must not be swallowed
+ *  by the generic one (copy gate). */
+function enqueueFailureMessage(e: unknown): string {
+  return e instanceof Error && e.message === t('errors.outboxFull')
+    ? e.message
+    : t('outbox.saveFailed.message');
+}
+
 export default function TalkScreen() {
   const auth = useAuth();
   const { data: entries } = useEntries();
@@ -115,7 +124,7 @@ export default function TalkScreen() {
           t('talk.accountNudge.title'),
           t('talk.accountNudge.message'),
           [
-            { text: t('talk.accountNudge.notNow'), style: 'cancel' },
+            { text: t('common.notNow'), style: 'cancel' },
             {
               text: t('talk.accountNudge.createAccount'),
               onPress: () => router.push('/auth?mode=signup'),
@@ -195,9 +204,12 @@ export default function TalkScreen() {
       source: 'voice' | 'text',
       durationMs: number,
       capturedAt: number,
-      message: string
+      message: string,
+      /** A busy review slot or a storage failure is not a parse failure —
+       *  callers pass an honest title for those (copy gate). */
+      title?: string
     ) => {
-      Alert.alert(t('talk.parseRecovery.title'), message, [
+      Alert.alert(title ?? t('talk.parseRecovery.title'), message, [
         {
           text: t('common.tryAgain'),
           onPress: async () => {
@@ -267,13 +279,13 @@ export default function TalkScreen() {
             try {
               await enqueueVoice(result.uri, result.durationMs, result.startedAt);
               Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
-            } catch {
+            } catch (enqueueError) {
               // enqueueVoice rolled the move back, so result.uri is still
               // valid — offer the retry instead of stranding the take
               // (re-verify gate).
               Alert.alert(
                 t('outbox.saveFailed.title'),
-                t('outbox.saveFailed.message'),
+                enqueueFailureMessage(enqueueError),
                 [
                   { text: t('common.tryAgain'), onPress: () => void runVoicePipeline(result) },
                   {
@@ -334,7 +346,7 @@ export default function TalkScreen() {
             try {
               await enqueueTranscript(transcript, result.durationMs, result.startedAt);
               Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
-            } catch {
+            } catch (enqueueError) {
               // Storage refused too — keep the words alive in the recovery
               // loop instead of pretending they were saved.
               offerParseRecovery(
@@ -342,7 +354,8 @@ export default function TalkScreen() {
                 'voice',
                 result.durationMs,
                 result.startedAt,
-                t('outbox.saveFailed.message')
+                enqueueFailureMessage(enqueueError),
+                t('outbox.saveFailed.title')
               );
             }
             return;
@@ -352,7 +365,10 @@ export default function TalkScreen() {
             'voice',
             result.durationMs,
             result.startedAt,
-            e instanceof Error ? e.message : t('common.somethingWentWrong')
+            e instanceof Error ? e.message : t('common.somethingWentWrong'),
+            e instanceof Error && e.message === t('errors.reviewBusy')
+              ? t('common.somethingWentWrong')
+              : undefined
           );
         }
       } catch (e) {
@@ -389,13 +405,13 @@ export default function TalkScreen() {
               t('talk.recordingInterrupted.savedMessage')
             );
             void outbox.drain();
-          } catch {
+          } catch (enqueueError) {
             // enqueueVoice rolled back, so the cache file is intact — the
             // direct pipeline is a real recovery, not a dead end
             // (re-verify gate: this branch must not strand the words).
             Alert.alert(
               t('outbox.saveFailed.title'),
-              t('outbox.saveFailed.message'),
+              enqueueFailureMessage(enqueueError),
               [
                 { text: t('common.tryAgain'), onPress: () => void runVoicePipeline(result) },
                 {
@@ -505,7 +521,7 @@ export default function TalkScreen() {
           text: t('outbox.stuck.keepTrying'),
           onPress: () => void outbox.retryStuck(item.id),
         },
-        { text: t('talk.accountNudge.notNow'), style: 'cancel' },
+        { text: t('common.notNow'), style: 'cancel' },
       ]);
       return;
     }
@@ -519,7 +535,7 @@ export default function TalkScreen() {
         style: 'destructive',
         onPress: () => void removeOutboxItem(item.id).catch(() => {}),
       },
-      { text: t('talk.accountNudge.notNow'), style: 'cancel' },
+      { text: t('common.notNow'), style: 'cancel' },
     ]);
   }, [outbox]);
 
@@ -537,12 +553,12 @@ export default function TalkScreen() {
             await enqueueText(text, capturedAt);
             setTypeClearSignal((n) => n + 1); // the words are safe in the outbox
             Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
-          } catch {
+          } catch (enqueueError) {
             // Storage refused (B10): put the words back where the user can
             // see them instead of toasting a success that didn't happen.
             setTypeDraft((prev) => ({ text, signal: (prev?.signal ?? 0) + 1 }));
             setTypeOpen(true);
-            Alert.alert(t('outbox.saveFailed.title'), t('outbox.saveFailed.message'));
+            Alert.alert(t('outbox.saveFailed.title'), enqueueFailureMessage(enqueueError));
           }
           return;
         }
@@ -551,7 +567,10 @@ export default function TalkScreen() {
           'text',
           0,
           capturedAt,
-          e instanceof Error ? e.message : t('common.somethingWentWrong')
+          e instanceof Error ? e.message : t('common.somethingWentWrong'),
+          e instanceof Error && e.message === t('errors.reviewBusy')
+            ? t('common.somethingWentWrong')
+            : undefined
         );
       } finally {
         setBusy(false);
