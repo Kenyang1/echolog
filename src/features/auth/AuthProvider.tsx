@@ -11,6 +11,7 @@ import {
 import { AppState } from 'react-native';
 
 import { clearOutbox } from '@/features/outbox/outboxStore';
+import { setKeepAudioCache } from '@/features/settings/keepAudio';
 import { getDeviceTimezone } from '@/lib/dates';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { t } from '@/locales/i18n';
@@ -50,10 +51,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
     let cancelled = false;
 
     const ensureProfile = async (session: Session) => {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('profiles')
-        .upsert({ id: session.user.id, timezone: getDeviceTimezone() });
+        .upsert({ id: session.user.id, timezone: getDeviceTimezone() })
+        .select('keep_audio')
+        .single();
       if (error) throw error;
+      // Seed the capture pipeline's mirror of the opt-in (audit B2) — this
+      // runs at boot and on every identity change, so module code can read
+      // the flag without a React context.
+      setKeepAudioCache(Boolean((data as { keep_audio?: boolean } | null)?.keep_audio));
     };
 
     const bootstrapAnonymous = async () => {

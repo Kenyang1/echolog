@@ -179,6 +179,33 @@ describe('enqueueVoice (B1)', () => {
     expect(item.audioPath).toMatch(/^file:\/\/\/doc\/ob-.*\.m4a$/);
     expect(item.capturedAt).toBe(42); // W23: record start, not enqueue time
     expect(item.userId).toBe('user-1');
+    expect(item.keepAudio ?? false).toBe(false); // default: SPEC §9.1 delete-after-transcribe
+  });
+
+  it('stamps the capture-time keep-audio intent (audit B2)', async () => {
+    await store.enqueueVoice('file:///cache/take.m4a', 12_000, 42, true);
+    expect(store.getOutboxItems()[0].keepAudio).toBe(true);
+  });
+});
+
+describe('enqueueTranscript with a kept take (audit B2)', () => {
+  it('moves the audio under outbox custody alongside the transcript', async () => {
+    await store.enqueueTranscript('spoken words', 9_000, 7, 'file:///cache/keep.m4a');
+    const [item] = store.getOutboxItems();
+    expect(item.text).toBe('spoken words');
+    expect(item.keepAudio).toBe(true);
+    expect(item.audioPath).toMatch(/^file:\/\/\/doc\/ob-.*\.m4a$/);
+    expect(mockMoved[0]).toMatch(/^file:\/\/\/cache\/keep\.m4a -> file:\/\/\/doc\/ob-/);
+  });
+
+  it('rolls the kept take back when the write fails, so the retry alert stays valid', async () => {
+    AsyncStorage.setItem.mockRejectedValueOnce(new Error('disk full'));
+    await expect(
+      store.enqueueTranscript('words', 9_000, 7, 'file:///cache/keep.m4a')
+    ).rejects.toThrow('disk full');
+    expect(store.getOutboxItems()).toHaveLength(0);
+    expect(mockMoved).toHaveLength(2); // there and back again
+    expect(mockMoved[1]).toMatch(/-> file:\/\/\/cache\/keep\.m4a$/);
   });
 });
 

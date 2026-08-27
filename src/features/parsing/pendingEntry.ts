@@ -19,6 +19,10 @@ export type PendingEntry = {
   /** Edge case 13: preserved across a stuck-confirmed rehydration so an
    *  explicit "log this for yesterday" choice survives (re-verify gate). */
   logForYesterday?: boolean;
+  /** Present only when profiles.keep_audio was ON at capture (audit B2):
+   *  the take waiting to upload after a successful save. Every exit from
+   *  review — save, dedupe, discard, start-over — must settle this file. */
+  audioUri?: string;
   source: 'voice' | 'text';
   /** Set when this review came from the offline outbox — save/discard
    *  must clear the outbox item too. */

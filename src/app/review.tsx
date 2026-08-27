@@ -21,8 +21,10 @@ import { EchoOrb } from '@/components/echo/EchoOrb';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ALL_CATEGORIES, CATEGORY_META } from '@/features/entries/categoryMeta';
 import { setSaveCelebration } from '@/features/entries/celebrate';
+import { retainAudio } from '@/features/entries/audioRetention';
 import { entriesKey } from '@/features/entries/queries';
 import { saveEntry, type SaveEntryInput } from '@/features/entries/saveEntry';
+import { discardRecording } from '@/features/recording/audioFiles';
 import { isLateNight, localDateString } from '@/lib/dates';
 import { success } from '@/lib/haptics';
 import { newClientId } from '@/lib/ids';
@@ -259,8 +261,10 @@ export default function ReviewScreen() {
             setRetryDraft(current.transcript);
             // The words continue as a draft — the outbox copy is done.
             // Awaited (B6): leaving before the removal persists would
-            // resurrect the item next launch.
+            // resurrect the item next launch. A kept take goes with the
+            // capture it belonged to (B1: every exit settles the file).
             if (current.outboxId) await removeOutboxItem(current.outboxId).catch(() => {});
+            if (current.audioUri) discardRecording(current.audioUri);
             clearPendingEntry();
             navigation.dispatch(e.data.action);
           },
@@ -270,6 +274,7 @@ export default function ReviewScreen() {
           style: 'destructive',
           onPress: async () => {
             if (current.outboxId) await removeOutboxItem(current.outboxId).catch(() => {});
+            if (current.audioUri) discardRecording(current.audioUri);
             clearPendingEntry();
             navigation.dispatch(e.data.action);
           },
@@ -328,11 +333,23 @@ export default function ReviewScreen() {
       },
       capturedAt: pending.capturedAt,
       timezone: pending.timezone,
+      audioUri: pending.audioUri,
       logForYesterday,
     };
     try {
       const saved = await saveEntry(input);
       queryClient.invalidateQueries({ queryKey: entriesKey });
+      if (pending.audioUri) {
+        if (saved.inserted) {
+          // The save is durable — now the opted-in take uploads and the
+          // local copy goes (audit B2). Best-effort: a failed upload
+          // degrades to the default deleted state, never blocks the save.
+          await retainAudio(saved.id, pending.audioUri);
+        } else {
+          // Dedupe: the original save already settled its own audio.
+          discardRecording(pending.audioUri);
+        }
+      }
       // Awaited (B6): navigating before the removal persists would resurrect
       // the outbox item next launch and offer the same words for a second
       // save. (Even then, the shared clientId makes that save a no-op.)
@@ -353,10 +370,14 @@ export default function ReviewScreen() {
       if (isNetworkFailure(e)) {
         // Offline at the moment of truth (audit W25): the confirmed payload
         // waits in the outbox and saves itself verbatim — the mandatory
-        // review gate has already been passed.
+        // review gate has already been passed. Audio retention DEGRADES on
+        // this path (documented): the words will save; a take can't sit
+        // untracked waiting for a network that may never return.
         try {
-          await enqueueConfirmed(input);
+          const { audioUri: keptAudio, ...confirmedInput } = input;
+          await enqueueConfirmed(confirmedInput);
           if (pending.outboxId) await removeOutboxItem(pending.outboxId).catch(() => {});
+          if (keptAudio) discardRecording(keptAudio);
           clearPendingEntry();
           Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
           router.back();

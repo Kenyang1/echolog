@@ -45,6 +45,9 @@ export type OutboxItem = {
    *  time arrives, so a burst of foreground/connectivity events cannot burn
    *  every strike in seconds. */
   nextAttemptAt?: number;
+  /** profiles.keep_audio was ON at capture (audit B2): the drain keeps the
+   *  m4a after transcription so it can upload once the entry saves. */
+  keepAudio?: boolean;
   /** 'stuck' (audit B23): repeated real failures — parked visibly for the
    *  user to keep-trying or let go; never silently retried forever. */
   status: 'pending' | 'ready' | 'stuck';
@@ -154,7 +157,10 @@ export async function loadOutbox(): Promise<OutboxItem[]> {
 export async function enqueueVoice(
   tempUri: string,
   durationMs: number,
-  capturedAt: number
+  capturedAt: number,
+  /** Capture-time intent (audit B2): stamped, not re-read at drain time, so
+   *  toggling the setting later never changes an existing note's fate. */
+  keepAudio = false
 ): Promise<void> {
   assertCapacity();
   const id = newOutboxId();
@@ -176,6 +182,7 @@ export async function enqueueVoice(
       durationMs,
       capturedAt,
       timezone: getDeviceTimezone(),
+      keepAudio,
       failures: 0,
       status: 'pending',
     },
@@ -230,15 +237,25 @@ export async function enqueueText(text: string, capturedAt: number): Promise<voi
 }
 
 /** A voice capture whose transcription already succeeded before the network
- *  dropped — keeps its voice identity but skips STT when drained. */
+ *  dropped — keeps its voice identity but skips STT when drained. When the
+ *  user opted into audio retention, the take rides along under outbox
+ *  custody (moved out of the volatile cache) so it can upload after save. */
 export async function enqueueTranscript(
   transcript: string,
   durationMs: number,
-  capturedAt: number
+  capturedAt: number,
+  audioToKeepUri?: string
 ): Promise<void> {
   assertCapacity();
   const id = newOutboxId();
   const userId = await currentUserId();
+  let audioPath: string | undefined;
+  let destination: File | undefined;
+  if (audioToKeepUri) {
+    destination = new File(Paths.document, `${id}.m4a`);
+    new File(audioToKeepUri).move(destination);
+    audioPath = destination.uri;
+  }
   items = [
     ...items,
     {
@@ -246,9 +263,11 @@ export async function enqueueTranscript(
       kind: 'voice',
       userId,
       text: transcript,
+      audioPath,
       durationMs,
       capturedAt,
       timezone: getDeviceTimezone(),
+      keepAudio: Boolean(audioToKeepUri),
       failures: 0,
       status: 'pending',
     },
@@ -257,8 +276,16 @@ export async function enqueueTranscript(
   try {
     await persist();
   } catch (e) {
-    // Roll back: the caller's recovery alert keeps the transcript alive.
+    // Roll back: the caller's recovery alert keeps the transcript alive,
+    // and a kept take moves back so that alert's uri stays valid.
     items = items.filter((i) => i.id !== id);
+    if (destination && audioToKeepUri) {
+      try {
+        destination.move(new File(audioToKeepUri));
+      } catch {
+        // sweep territory
+      }
+    }
     notify();
     throw e;
   }

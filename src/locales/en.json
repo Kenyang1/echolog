@@ -6,7 +6,7 @@
     "name": "echolog"
   },
   "native": {
-    "microphonePermission": "EchoLog uses the microphone so you can speak your log. Audio is transcribed, then deleted."
+    "microphonePermission": "EchoLog uses the microphone so you can speak your log. Audio is transcribed, then deleted unless you choose to keep it."
   },
   "common": {
     "back": "back",
@@ -114,7 +114,7 @@
     },
     "accountNudge": {
       "title": "keep your entries safe",
-      "message": "your words live only on this phone right now. a free account keeps them yours if anything happens to it.",
+      "message": "right now only this phone can open your entries. a free account keeps them yours if anything happens to it.",
       "createAccount": "create account"
     },
     "parseRecovery": {
@@ -240,7 +240,7 @@
     },
     "keepAudio": {
       "title": "keep my recordings",
-      "description": "off by default — audio is transcribed, then deleted. turn this on only if you want the original voice kept."
+      "description": "off by default — audio is transcribed, then deleted. turn it on to keep your voice with each new entry."
     },
     "export": {
       "title": "export my data",
@@ -285,6 +285,7 @@
       "title": "about this phone's notes",
       "oneEntry": "the {{count}} entry logged on this phone before signing in will stay behind. your account's own entries load instead.",
       "manyEntries": "the {{count}} entries logged on this phone before signing in will stay behind. your account's own entries load instead.",
+      "pendingNotesSuffix": "notes still waiting to process on this phone will be cleared.",
       "goBack": "go back",
       "logInAnyway": "log in anyway"
     },
@@ -365,6 +366,12 @@
     "notFound": {
       "title": "entry not found",
       "hint": "it may have been deleted."
+    },
+    "recording": {
+      "label": "your voice note",
+      "play": "play",
+      "pause": "pause",
+      "error": "couldn't load the recording"
     },
     "delete": {
       "title": "delete this entry?",

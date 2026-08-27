@@ -124,8 +124,12 @@ export async function drainOutbox(deps: DrainDeps = {}): Promise<boolean> {
           }
           // Transcript survives even if the parse below fails later.
           await updateItem(item.id, { text: transcript });
-          // …and the audio has served its purpose (SPEC §9.1).
-          await clearItemAudio(item.id);
+          if (!item.keepAudio) {
+            // Default path (SPEC §9.1): the audio has served its purpose.
+            // An opted-in take (audit B2) stays under outbox custody until
+            // the save uploads it — capture-time intent, never re-read.
+            await clearItemAudio(item.id);
+          }
         }
 
         const { parsed, model, latencyMs } = await parseTranscript(

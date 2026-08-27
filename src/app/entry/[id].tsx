@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -22,6 +23,7 @@ import {
   useEntry,
   useUpdateJournal,
 } from '@/features/entries/queries';
+import { supabase } from '@/lib/supabase';
 import { languageTag, t } from '@/locales/i18n';
 import { colors, fonts, moodRamp, radii, spacing, type } from '@/theme/tokens';
 import type { Log } from '@/types/db';
@@ -72,6 +74,40 @@ export default function EntryDetailScreen() {
   const journalText = journal ?? entry?.polished_text ?? '';
   const dirty = entry !== undefined && journal !== null && journal !== (entry.polished_text ?? '');
 
+  // Kept voice note (audit B2): the private bucket needs a short-lived
+  // signed URL, fetched on first tap — never eagerly for every entry.
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioLoading, setAudioLoading] = useState(false);
+  const [audioError, setAudioError] = useState(false);
+  const player = useAudioPlayer(audioUrl ?? undefined);
+  const playerStatus = useAudioPlayerStatus(player);
+  useEffect(() => {
+    // The player is recreated when its source arrives — start it then.
+    if (audioUrl) player.play();
+  }, [audioUrl, player]);
+
+  const toggleRecording = async () => {
+    if (!entry?.audio_path || audioLoading) return;
+    if (audioUrl) {
+      if (playerStatus.playing) player.pause();
+      else player.play();
+      return;
+    }
+    setAudioLoading(true);
+    setAudioError(false);
+    try {
+      const { data, error } = await supabase.storage
+        .from('audio')
+        .createSignedUrl(entry.audio_path, 3600);
+      if (error || !data?.signedUrl) throw new Error(error?.message);
+      setAudioUrl(data.signedUrl);
+    } catch {
+      setAudioError(true);
+    } finally {
+      setAudioLoading(false);
+    }
+  };
+
   if (!entry) {
     return (
       <Screen>
@@ -93,10 +129,13 @@ export default function EntryDetailScreen() {
         text: t('entry.delete.confirm'),
         style: 'destructive',
         onPress: () =>
-          deleteEntry.mutate(entry.id, {
-            onSuccess: () => router.back(),
-            onError: (e) => Alert.alert(t('entry.delete.errorTitle'), e.message),
-          }),
+          deleteEntry.mutate(
+            { id: entry.id, audioPath: entry.audio_path },
+            {
+              onSuccess: () => router.back(),
+              onError: (e) => Alert.alert(t('entry.delete.errorTitle'), e.message),
+            }
+          ),
       },
     ]);
   };
@@ -139,6 +178,38 @@ export default function EntryDetailScreen() {
                 </View>
               ))}
             </View>
+          ) : null}
+
+          {entry.audio_path ? (
+            <Pressable
+              style={[styles.logRow, styles.audioRow]}
+              onPress={() => void toggleRecording()}
+              disabled={audioLoading}
+            >
+              <View style={styles.logIcon}>
+                {audioLoading ? (
+                  <ActivityIndicator size="small" color={colors.violet} />
+                ) : (
+                  <Ionicons
+                    name={playerStatus.playing ? 'pause' : 'play'}
+                    size={18}
+                    color={colors.violet}
+                  />
+                )}
+              </View>
+              <View>
+                <Text style={styles.logCategory}>{t('entry.recording.label')}</Text>
+                <Text style={styles.logSummary}>
+                  {t(
+                    audioError
+                      ? 'entry.recording.error'
+                      : playerStatus.playing
+                        ? 'entry.recording.pause'
+                        : 'entry.recording.play'
+                  )}
+                </Text>
+              </View>
+            </Pressable>
           ) : null}
 
           <TextInput
@@ -281,6 +352,10 @@ const styles = StyleSheet.create({
     borderRadius: radii.field,
     padding: spacing.md,
     marginBottom: spacing.sm,
+  },
+  audioRow: {
+    marginTop: spacing.md,
+    marginBottom: 0,
   },
   logIcon: {
     width: 36,

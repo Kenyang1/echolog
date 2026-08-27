@@ -29,6 +29,7 @@ import {
   signInGoogle,
 } from '@/features/auth/oauth';
 import { useEntries } from '@/features/entries/queries';
+import { getOutboxItems } from '@/features/outbox/outboxStore';
 import { success } from '@/lib/haptics';
 import { t } from '@/locales/i18n';
 import { colors, controls, fonts, radii, shadows, spacing } from '@/theme/tokens';
@@ -98,19 +99,22 @@ export default function AuthScreen() {
       proceed();
       return;
     }
-    Alert.alert(
-      t('auth.localEntriesWarning.title'),
-      t(
-        localCount === 1
-          ? 'auth.localEntriesWarning.oneEntry'
-          : 'auth.localEntriesWarning.manyEntries',
-        { count: localCount }
-      ),
-      [
-        { text: t('auth.localEntriesWarning.goBack'), style: 'cancel' },
-        { text: t('auth.localEntriesWarning.logInAnyway'), onPress: proceed },
-      ]
+    const baseMessage = t(
+      localCount === 1
+        ? 'auth.localEntriesWarning.oneEntry'
+        : 'auth.localEntriesWarning.manyEntries',
+      { count: localCount }
     );
+    // Queued captures are cleared on an identity switch (audit B4) — say so
+    // instead of clearing silently (audit W65).
+    const message =
+      getOutboxItems().length > 0
+        ? `${baseMessage}\n\n${t('auth.localEntriesWarning.pendingNotesSuffix')}`
+        : baseMessage;
+    Alert.alert(t('auth.localEntriesWarning.title'), message, [
+      { text: t('auth.localEntriesWarning.goBack'), style: 'cancel' },
+      { text: t('auth.localEntriesWarning.logInAnyway'), onPress: proceed },
+    ]);
   };
 
   const submitLogin = async () => {

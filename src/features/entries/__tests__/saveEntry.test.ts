@@ -129,4 +129,13 @@ describe('buildSaveEntryArgs', () => {
     const human = buildSaveEntryArgs(mkInput());
     expect('expected_user_id' in human.p_entry).toBe(false);
   });
+
+  it('NEVER serializes audioUri into the RPC payload (client-side custody only)', () => {
+    const { p_entry, p_logs } = buildSaveEntryArgs(
+      mkInput({ audioUri: 'file:///doc/ob-take.m4a' })
+    );
+    expect(JSON.stringify({ p_entry, p_logs })).not.toContain('ob-take');
+    expect('audioUri' in p_entry).toBe(false);
+    expect('audio_uri' in p_entry).toBe(false);
+  });
 });

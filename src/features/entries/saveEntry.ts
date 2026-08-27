@@ -25,6 +25,9 @@ export type SaveEntryInput = {
    *  else — a sign-out racing the drain must never write into the next
    *  account (re-verify gate). */
   expectedUserId?: string;
+  /** Client-side only — NEVER serialized into the RPC payload. A kept take
+   *  (audit B2) that uploads after the save succeeds; see retainAudio. */
+  audioUri?: string;
   /** Edge case 13: entries confirmed between midnight and 4am can belong to yesterday. */
   logForYesterday?: boolean;
 };

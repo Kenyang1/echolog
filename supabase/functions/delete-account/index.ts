@@ -36,16 +36,38 @@ Deno.serve(async (req) => {
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
   // Stored audio (only present when the user opted into retention) lives
-  // outside the cascade, so clear it explicitly first.
-  const { data: files } = await admin.storage.from('audio').list(user.id);
-  if (files && files.length > 0) {
-    await admin.storage.from('audio').remove(files.map((f) => `${user.id}/${f.name}`));
+  // outside the cascade, so clear it explicitly first. Paginated and
+  // VERIFIED (audit B13): list() defaults to 100 objects, and a sweep that
+  // fails must abort BEFORE deleteUser — voice files must never become
+  // untraceable survivors of a "deleted" account. Removal shifts the
+  // window, so each pass re-lists from the start; the pass cap is a
+  // runaway backstop far above any real archive.
+  const PAGE = 100;
+  for (let pass = 0; pass < 1000; pass++) {
+    const { data: files, error: listError } = await admin.storage
+      .from('audio')
+      .list(user.id, { limit: PAGE });
+    if (listError) {
+      console.error('delete-account storage list failed', listError.message);
+      return json({ ok: false, error: 'could not clear stored audio' }, 500);
+    }
+    if (!files || files.length === 0) break;
+    const { error: removeError } = await admin.storage
+      .from('audio')
+      .remove(files.map((f) => `${user.id}/${f.name}`));
+    if (removeError) {
+      console.error('delete-account storage remove failed', removeError.message);
+      return json({ ok: false, error: 'could not clear stored audio' }, 500);
+    }
+    if (files.length < PAGE) break;
   }
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
   if (deleteError) {
+    // Stable copy to the client (audit B14, this function's half): internal
+    // detail goes to the log, never to the UI.
     console.error('delete-account failed', deleteError.message);
-    return json({ ok: false, error: deleteError.message }, 500);
+    return json({ ok: false, error: 'could not delete the account' }, 500);
   }
 
   console.log(JSON.stringify({ fn: 'delete-account', ok: true }));

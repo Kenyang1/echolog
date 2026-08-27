@@ -131,6 +131,17 @@ describe('happy path', () => {
     // W22: parse resolved against the stored capture time and zone.
     expect(api.parseTranscript).toHaveBeenCalledWith('spoken words', 1, item.timezone);
   });
+
+  it('an opted-in take (audit B2) survives transcription under outbox custody', async () => {
+    api.transcribeAudio.mockResolvedValue('spoken words');
+    api.parseTranscript.mockResolvedValue({ parsed: PARSED, model: 'm', latencyMs: 5 });
+    await store.enqueueVoice('file:///cache/a.m4a', 5_000, 1, true);
+    await outbox.drainOutbox();
+    const [item] = store.getOutboxItems();
+    expect(item.status).toBe('ready');
+    expect(item.audioPath).toBeDefined(); // waits to upload after the save
+    expect(mockDeleted).toHaveLength(0);
+  });
 });
 
 describe('empty transcript is retryable (B9)', () => {
