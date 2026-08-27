@@ -34,7 +34,7 @@ import {
 } from '@/features/parsing/pendingEntry';
 import { consumeRetryDraft } from '@/features/parsing/retryDraft';
 import { journalOnlyEntry } from '@/features/parsing/schema';
-import { discardRecording } from '@/features/recording/audioFiles';
+import { discardRecording, stashKeptTake } from '@/features/recording/audioFiles';
 import { getKeepAudioCache } from '@/features/settings/keepAudio';
 import { RecordingOverlay } from '@/features/recording/RecordingOverlay';
 import { useRecorder, type RecordingResult } from '@/features/recording/useRecorder';
@@ -366,9 +366,10 @@ export default function TalkScreen() {
           return;
         }
         // Custody decision (audit B1/B2): the default path deletes now
-        // (SPEC §9.1 "transcribe, then delete"); an opted-in take rides to
-        // Review and uploads only after the save succeeds.
-        const keptAudioUri = getKeepAudioCache() ? result.uri : undefined;
+        // (SPEC §9.1 "transcribe, then delete"); an opted-in take is STASHED
+        // under document custody (sweep-reclaimable if the app dies on
+        // Review — privacy gate) and rides to Review to upload after save.
+        const keptAudioUri = getKeepAudioCache() ? stashKeptTake(result.uri) : undefined;
         if (!keptAudioUri) discardRecording(result.uri);
         try {
           await parseAndReview(

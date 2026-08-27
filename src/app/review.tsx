@@ -339,22 +339,26 @@ export default function ReviewScreen() {
     try {
       const saved = await saveEntry(input);
       queryClient.invalidateQueries({ queryKey: entriesKey });
-      if (pending.audioUri) {
-        if (saved.inserted) {
-          // The save is durable — now the opted-in take uploads and the
-          // local copy goes (audit B2). Best-effort: a failed upload
-          // degrades to the default deleted state, never blocks the save.
-          await retainAudio(saved.id, pending.audioUri);
-        } else {
-          // Dedupe: the original save already settled its own audio.
-          discardRecording(pending.audioUri);
-        }
-      }
       // Awaited (B6): navigating before the removal persists would resurrect
       // the outbox item next launch and offer the same words for a second
       // save. (Even then, the shared clientId makes that save a no-op.)
-      if (pending.outboxId) await removeOutboxItem(pending.outboxId).catch(() => {});
+      // preserveAudio: a kept take is being handed to the background upload
+      // below — its ob-* name keeps it in the sweep's domain if we die first
+      // (reliability gate custody handoff).
+      if (pending.outboxId) {
+        await removeOutboxItem(pending.outboxId, {
+          preserveAudio: Boolean(pending.audioUri),
+        }).catch(() => {});
+      }
       clearPendingEntry();
+      if (pending.audioUri) {
+        // Fire-and-forget AFTER the save committed (reliability gate): the
+        // upload must not hold the spinner hostage on a slow link. Runs on
+        // the dedupe branch too — the upload is an idempotent upsert to a
+        // deterministic path, so this is what recovers a kill-mid-upload
+        // instead of silently discarding an opted-in take.
+        void retainAudio(saved.id, pending.audioUri, saved.userId);
+      }
       if (!saved.inserted) {
         // The idempotency key matched an existing row (a resurrected or
         // duplicate capture): nothing new was written — including any edits

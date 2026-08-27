@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -81,24 +81,48 @@ export default function EntryDetailScreen() {
   const [audioError, setAudioError] = useState(false);
   const player = useAudioPlayer(audioUrl ?? undefined);
   const playerStatus = useAudioPlayerStatus(player);
+  const autoPlayedRef = useRef(false);
   useEffect(() => {
-    // The player is recreated when its source arrives — start it then.
-    if (audioUrl) player.play();
-  }, [audioUrl, player]);
+    // Autoplay once the NEW player (recreated when its source arrives) has
+    // actually buffered: iOS maps play() to playImmediately(atRate:), which
+    // silently drops the rate request on an unbuffered remote URL (SDK 54
+    // gate BLOCK). And set the audio mode first — without playsInSilentMode
+    // a muted iPhone plays silence while the UI shows "pause" (gate BLOCK).
+    if (!audioUrl || !playerStatus.isLoaded || autoPlayedRef.current) return;
+    autoPlayedRef.current = true;
+    void (async () => {
+      try {
+        await setAudioModeAsync({ playsInSilentMode: true });
+      } catch {
+        // mode is best-effort; play regardless
+      }
+      player.play();
+    })();
+  }, [audioUrl, playerStatus.isLoaded, player]);
 
   const toggleRecording = async () => {
     if (!entry?.audio_path || audioLoading) return;
     if (audioUrl) {
-      if (playerStatus.playing) player.pause();
-      else player.play();
+      if (playerStatus.playing) {
+        player.pause();
+      } else {
+        try {
+          await setAudioModeAsync({ playsInSilentMode: true });
+        } catch {
+          // best-effort
+        }
+        player.play();
+      }
       return;
     }
     setAudioLoading(true);
     setAudioError(false);
     try {
+      // Short-lived by design (privacy gate): a tap-to-play interaction
+      // needs minutes, not the hour a bearer URL to raw voice would live.
       const { data, error } = await supabase.storage
         .from('audio')
-        .createSignedUrl(entry.audio_path, 3600);
+        .createSignedUrl(entry.audio_path, 300);
       if (error || !data?.signedUrl) throw new Error(error?.message);
       setAudioUrl(data.signedUrl);
     } catch {
@@ -177,6 +201,16 @@ export default function EntryDetailScreen() {
                   <Text style={styles.moodChipLabel}>{label}</Text>
                 </View>
               ))}
+            </View>
+          ) : null}
+
+          {entry.sensitive ? (
+            // The quiet crisis banner is the entry's PERMANENT treatment
+            // (SPEC §9.8, §10 row 16; audit B20) — it must exist wherever
+            // the entry is read, and doubly so now that this screen can
+            // replay the recording of a heavy moment (privacy gate BLOCK).
+            <View style={styles.sensitiveBanner}>
+              <Text style={styles.sensitiveText}>{t('review.sensitiveMessage')}</Text>
             </View>
           ) : null}
 
@@ -356,6 +390,18 @@ const styles = StyleSheet.create({
   audioRow: {
     marginTop: spacing.md,
     marginBottom: 0,
+  },
+  sensitiveBanner: {
+    marginTop: spacing.md,
+    backgroundColor: colors.wash,
+    borderRadius: radii.field,
+    padding: spacing.md,
+  },
+  sensitiveText: {
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.inkSoft,
   },
   logIcon: {
     width: 36,

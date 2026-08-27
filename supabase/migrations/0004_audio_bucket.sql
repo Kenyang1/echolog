@@ -16,16 +16,38 @@ values (
   5242880, -- 5 MiB
   array['audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/mp4a-latm']
 )
-on conflict (id) do nothing;
+-- DO UPDATE, not DO NOTHING (security gate): if an 'audio' bucket already
+-- exists (delete-account has referenced one since Phase 1), the security
+-- properties — private, capped, mime-limited — must be APPLIED, not
+-- silently skipped while the migration reports success.
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
 
+-- Depth is part of the contract: exactly {user_id}/{file}. Without the
+-- array_length guard a client could create {uid}/sub/x.m4a, which lists as
+-- an unremovable folder row and would survive the account-deletion sweep
+-- (edge-function + security gates).
 drop policy if exists "own audio" on storage.objects;
 create policy "own audio" on storage.objects
   for all to authenticated
   using (
     bucket_id = 'audio'
     and (storage.foldername(name))[1] = auth.uid()::text
+    and array_length(storage.foldername(name), 1) = 1
   )
   with check (
     bucket_id = 'audio'
     and (storage.foldername(name))[1] = auth.uid()::text
+    and array_length(storage.foldername(name), 1) = 1
   );
+
+-- entries.audio_path is client-writable text under the own-entries policy;
+-- bound it to the row's own prefix (mirrors entries_client_id_len from
+-- 0003). A foreign path was already harmless — every consumer is RLS-scoped
+-- — but a constraint beats a convention. All existing rows are null.
+do $$ begin
+  alter table public.entries add constraint entries_audio_path_own
+    check (audio_path is null or audio_path like user_id::text || '/%');
+exception when duplicate_object then null; end $$;

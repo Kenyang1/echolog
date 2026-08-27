@@ -132,14 +132,18 @@ describe('happy path', () => {
     expect(api.parseTranscript).toHaveBeenCalledWith('spoken words', 1, item.timezone);
   });
 
-  it('an opted-in take (audit B2) survives transcription under outbox custody', async () => {
+  it('an opted-in take (audit B2 / EC10) survives transcription under outbox custody', async () => {
     api.transcribeAudio.mockResolvedValue('spoken words');
     api.parseTranscript.mockResolvedValue({ parsed: PARSED, model: 'm', latencyMs: 5 });
     await store.enqueueVoice('file:///cache/a.m4a', 5_000, 1, true);
+    const movedTo = store.getOutboxItems()[0].audioPath;
     await outbox.drainOutbox();
     const [item] = store.getOutboxItems();
     expect(item.status).toBe('ready');
-    expect(item.audioPath).toBeDefined(); // waits to upload after the save
+    // Exact-path assertion (qa gate): the SAME file enqueueVoice moved,
+    // not any truthy string a clobbering drain might leave behind.
+    expect(item.audioPath).toBe(movedTo);
+    expect(item.audioPath).toMatch(/^file:\/\/\/doc\/ob-.*\.m4a$/);
     expect(mockDeleted).toHaveLength(0);
   });
 });

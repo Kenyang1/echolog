@@ -179,7 +179,9 @@ describe('enqueueVoice (B1)', () => {
     expect(item.audioPath).toMatch(/^file:\/\/\/doc\/ob-.*\.m4a$/);
     expect(item.capturedAt).toBe(42); // W23: record start, not enqueue time
     expect(item.userId).toBe('user-1');
-    expect(item.keepAudio ?? false).toBe(false); // default: SPEC §9.1 delete-after-transcribe
+    // Strict equality (qa gate): the default must be an explicit false stamp,
+    // not an absent field — `?? false` would pass on a stamping regression.
+    expect(item.keepAudio).toBe(false); // SPEC §9.1 delete-after-transcribe
   });
 
   it('stamps the capture-time keep-audio intent (audit B2)', async () => {
@@ -254,6 +256,14 @@ describe('removeItem', () => {
     expect(mockDeleted).toHaveLength(1);
   });
 
+  it('preserveAudio detaches without deleting — the background upload owns the file', async () => {
+    await store.enqueueVoice('file:///cache/take.m4a', 12_000, 1, true);
+    const [item] = store.getOutboxItems();
+    await store.removeItem(item.id, { preserveAudio: true });
+    expect(store.getOutboxItems()).toHaveLength(0);
+    expect(mockDeleted).toHaveLength(0); // reliability-gate custody handoff
+  });
+
   it('is a safe no-op for unknown ids', async () => {
     await store.enqueueText('untouched', 1);
     await store.removeItem('ob-does-not-exist');
@@ -281,6 +291,64 @@ describe('enqueueConfirmed (W25)', () => {
     // Unlike captures, no shadow copy may survive: a later on-screen discard
     // must not be overridden by a drain writing this anyway.
     expect(store.getOutboxItems()).toHaveLength(0);
+  });
+});
+
+describe('ageOutKeptAudio at load (privacy gate: bounded backup residency)', () => {
+  it('drops ONLY the audio of transcribed kept takes older than 14 days — words stay', async () => {
+    const old = Date.now() - 15 * 86_400_000;
+    const seeded = [
+      // transcribed + kept + old → audio ages out, text survives
+      {
+        id: 'ob-old-done',
+        kind: 'voice',
+        userId: 'user-1',
+        audioPath: 'file:///doc/ob-old-done.m4a',
+        text: 'safe words',
+        keepAudio: true,
+        durationMs: 1,
+        capturedAt: old,
+        failures: 0,
+        status: 'ready',
+      },
+      // NOT yet transcribed → its audio IS the words; must never age out
+      {
+        id: 'ob-old-pending',
+        kind: 'voice',
+        userId: 'user-1',
+        audioPath: 'file:///doc/ob-old-pending.m4a',
+        keepAudio: true,
+        durationMs: 1,
+        capturedAt: old,
+        failures: 0,
+        status: 'pending',
+      },
+      // fresh kept take → untouched
+      {
+        id: 'ob-fresh',
+        kind: 'voice',
+        userId: 'user-1',
+        audioPath: 'file:///doc/ob-fresh.m4a',
+        text: 'words',
+        keepAudio: true,
+        durationMs: 1,
+        capturedAt: Date.now(),
+        failures: 0,
+        status: 'ready',
+      },
+    ];
+    jest.resetModules();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const fresh: Store = require('@/features/outbox/outboxStore');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const freshStorage = require('@react-native-async-storage/async-storage');
+    await freshStorage.setItem('echolog.outbox.v1', JSON.stringify(seeded));
+    const items = await fresh.loadOutbox();
+    expect(mockDeleted).toEqual(['file:///doc/ob-old-done.m4a']);
+    expect(items.find((i) => i.id === 'ob-old-done')?.audioPath).toBeUndefined();
+    expect(items.find((i) => i.id === 'ob-old-done')?.text).toBe('safe words');
+    expect(items.find((i) => i.id === 'ob-old-pending')?.audioPath).toBeDefined();
+    expect(items.find((i) => i.id === 'ob-fresh')?.audioPath).toBeDefined();
   });
 });
 

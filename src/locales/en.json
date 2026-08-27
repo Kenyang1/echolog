@@ -257,9 +257,10 @@
       "keep": "keep my account",
       "continue": "continue",
       "finalTitle": "last check",
-      "finalMessage": "there's no way back from here. export your data first if you want to keep a copy.",
+      "finalMessage": "there's no way back from here. export your data first if you want a copy of your words — kept recordings aren't included.",
       "confirm": "delete everything",
-      "failed": "couldn't delete the account"
+      "failed": "couldn't delete the account",
+      "serverError": "the server couldn't finish — your account is still here. try again in a moment."
     },
     "signOut": {
       "title": "sign out?",

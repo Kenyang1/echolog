@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Directory, File, Paths } from 'expo-file-system';
 
 import { useAuth } from '@/features/auth/AuthProvider';
+import { deleteExportFiles } from '@/features/settings/exportData';
 import { setKeepAudioCache } from '@/features/settings/keepAudio';
 import { supabase } from '@/lib/supabase';
+import { t } from '@/locales/i18n';
 import type { Profile } from '@/types/db';
 
 export const profileKey = ['profile'] as const;
@@ -44,26 +45,16 @@ export function useUpdateProfile() {
 
 export async function deleteAccount(): Promise<void> {
   const { data, error } = await supabase.functions.invoke('delete-account', { body: {} });
-  if (error) throw new Error(error.message);
-  if (!data?.ok) throw new Error(data?.error ?? 'delete failed');
+  // functions-js collapses every non-2xx into a generic FunctionsHttpError
+  // with data: null (edge-function gate), so the server's stable copy never
+  // arrives — the honest message has to live client-side. Every failure
+  // path aborts server-side BEFORE deleteUser, so "still here" is accurate.
+  if (error || !data?.ok) throw new Error(t('settings.deleteAccount.serverError'));
   // The server is clean — remove the local copies too (audit B5): any
   // export JSON in the document dir is a complete plaintext journal that
   // must not outlive the account it came from. (The outbox is cleared by
   // AuthProvider's SIGNED_OUT hook when the sign-out below lands.)
-  try {
-    for (const child of new Directory(Paths.document).list()) {
-      if (child instanceof File && /\/echolog-export-[^/]+\.json$/.test(child.uri)) {
-        try {
-          child.delete();
-        } catch {
-          // already gone — fine
-        }
-      }
-    }
-  } catch {
-    // listing failed — nothing to do; the file pattern is date-stamped and
-    // the next export's overwrite/delete cycle is the fallback
-  }
+  deleteExportFiles();
   // The user row is gone; drop the local session so AuthProvider boots a
   // fresh anonymous identity instead of retrying a dead token.
   await supabase.auth.signOut().catch(() => {});

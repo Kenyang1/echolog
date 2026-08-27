@@ -11,7 +11,7 @@ import {
 import { AppState } from 'react-native';
 
 import { clearOutbox } from '@/features/outbox/outboxStore';
-import { setKeepAudioCache } from '@/features/settings/keepAudio';
+import { loadKeepAudioCache, setKeepAudioCache } from '@/features/settings/keepAudio';
 import { getDeviceTimezone } from '@/lib/dates';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { t } from '@/locales/i18n';
@@ -49,6 +49,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
 
     let cancelled = false;
+
+    // Offline cold start (privacy gate): restore the last-known keep_audio
+    // opt-in before any capture can happen; server truth overwrites below.
+    void loadKeepAudioCache();
 
     const ensureProfile = async (session: Session) => {
       const { data, error } = await supabase
@@ -130,7 +134,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
         if (lastUserIdRef.current && lastUserIdRef.current !== session.user.id) {
           void clearOutbox();
           queryClient.clear();
-          ensureProfile(session).catch(() => {});
+          // If the new identity's profile can't load, the mirror must NOT
+          // keep serving the previous user's opt-in (privacy gate): fail to
+          // the safe direction until a real seed arrives.
+          ensureProfile(session).catch(() => setKeepAudioCache(false));
         }
         lastUserIdRef.current = session.user.id;
         setState({ status: 'ready', session });

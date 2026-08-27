@@ -44,13 +44,11 @@ export function useDeleteEntry() {
     mutationFn: async ({ id, audioPath }: { id: string; audioPath: string | null }) => {
       // A kept recording lives outside the row cascade (audit B1/B2): remove
       // it first so deleting the entry deletes the voice too. Best-effort —
-      // a failed remove still lets the row delete proceed, and the account-
-      // deletion sweep is the backstop for any orphaned object.
+      // storage returns {error} rather than throwing, a failed remove still
+      // lets the row delete proceed, and the account-deletion sweep is the
+      // backstop for any orphaned object.
       if (audioPath) {
-        await supabase.storage
-          .from('audio')
-          .remove([audioPath])
-          .catch(() => {});
+        await supabase.storage.from('audio').remove([audioPath]);
       }
       // logs cascade via FK (0001_init.sql).
       const { error } = await supabase.from('entries').delete().eq('id', id);

@@ -79,6 +79,9 @@ export type SaveEntryResult = {
    *  dedupe, nothing new (including edits) was written. The UI says "already
    *  saved" instead of celebrating (reliability gate). */
   inserted: boolean;
+  /** The identity this entry was saved under — the owner assertion for any
+   *  follow-up write (audio retention) that runs after the save commits. */
+  userId: string;
 };
 
 /** Writes one entries row + N logs rows in a single transaction via the
@@ -104,5 +107,5 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
   if (!row || typeof row.id !== 'string' || row.id.length === 0) {
     throw new Error(t('errors.incompleteSave'));
   }
-  return { id: row.id, inserted: row.inserted !== false };
+  return { id: row.id, inserted: row.inserted !== false, userId: session.user.id };
 }

@@ -1,4 +1,4 @@
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { supabase } from '@/lib/supabase';
@@ -49,6 +49,10 @@ export async function exportData(): Promise<void> {
     if (!(await Sharing.isAvailableAsync())) {
       throw new Error(t('settings.export.unavailable'));
     }
+    // Android note (reliability gate): shareAsync resolves on the chooser's
+    // activity result; a receiver that resolves the content:// URI lazily
+    // could race the delete below. The export is re-runnable, so the
+    // privacy-safe ordering wins; verify once on an Android target.
     await Sharing.shareAsync(file.uri, {
       mimeType: 'application/json',
       dialogTitle: t('settings.export.dialogTitle'),
@@ -62,5 +66,26 @@ export async function exportData(): Promise<void> {
     } catch {
       // already gone — fine
     }
+  }
+}
+
+/** Delete every export JSON in the document dir — called by account
+ *  deletion (audit B5): a complete plaintext journal must not outlive the
+ *  account it came from. Exported standalone so the invariant is testable
+ *  (qa gate). */
+export function deleteExportFiles(): void {
+  try {
+    for (const child of new Directory(Paths.document).list()) {
+      if (child instanceof File && /\/echolog-export-[^/]+\.json$/.test(child.uri)) {
+        try {
+          child.delete();
+        } catch {
+          // already gone — fine
+        }
+      }
+    }
+  } catch {
+    // listing failed — the date-stamped name means the next export's own
+    // overwrite/delete cycle is the fallback
   }
 }

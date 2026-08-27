@@ -149,9 +149,36 @@ export async function loadOutbox(): Promise<OutboxItem[]> {
     readOk = false;
   }
   loaded = true;
-  if (readOk) sweepOrphanAudio();
+  if (readOk) {
+    sweepOrphanAudio();
+    ageOutKeptAudio();
+  }
   notify();
   return items;
+}
+
+/** Bound the backed-up retention window (privacy gate): a kept take whose
+ *  TRANSCRIPT is already safe but that nobody has reviewed in two weeks
+ *  stops waiting — the words remain, only the audio ages out. Items still
+ *  awaiting transcription are untouched: their audio IS the words. */
+const AUDIO_AGE_OUT_MS = 14 * 86_400_000;
+
+function ageOutKeptAudio(): void {
+  const cutoff = Date.now() - AUDIO_AGE_OUT_MS;
+  let aged = false;
+  items = items.map((item) => {
+    if (item.audioPath && item.keepAudio && item.text && item.capturedAt < cutoff) {
+      try {
+        new File(item.audioPath).delete();
+      } catch {
+        // already gone — fine
+      }
+      aged = true;
+      return { ...item, audioPath: undefined };
+    }
+    return item;
+  });
+  if (aged) void persist().catch(() => {});
 }
 
 export async function enqueueVoice(
@@ -338,8 +365,9 @@ export async function updateItem(id: string, patch: Partial<OutboxItem>): Promis
 
 /** Delete an item's audio file and forget the path — used the moment a
  *  transcript is safely persisted (SPEC §9.1: audio has served its purpose).
- *  TODO(keep_audio): when profiles.keep_audio gets wired (audit B2/B3), an
- *  opted-in user's audio should upload to storage instead of deleting here. */
+ *  keep_audio is wired (audit B2/B3): the drain skips this call for opted-in
+ *  items, whose audio waits under custody — bounded by ageOutKeptAudio —
+ *  until the post-save upload in audioRetention.ts settles it. */
 export async function clearItemAudio(id: string): Promise<void> {
   const item = items.find((i) => i.id === id);
   if (item?.audioPath) {
@@ -354,9 +382,18 @@ export async function clearItemAudio(id: string): Promise<void> {
   await persist();
 }
 
-export async function removeItem(id: string): Promise<void> {
+export async function removeItem(
+  id: string,
+  opts?: {
+    /** Detach WITHOUT deleting the audio: the caller is handing the file to
+     *  a background upload (reliability gate). The file keeps its ob-* name,
+     *  so if that upload never finishes, the next launch's sweep reclaims
+     *  it — settled one way or the other. */
+    preserveAudio?: boolean;
+  }
+): Promise<void> {
   const item = items.find((i) => i.id === id);
-  if (item?.audioPath) {
+  if (!opts?.preserveAudio && item?.audioPath) {
     try {
       new File(item.audioPath).delete();
     } catch {

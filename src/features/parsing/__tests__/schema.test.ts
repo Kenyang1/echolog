@@ -127,6 +127,27 @@ describe('parsedEntrySchema', () => {
     expect(parsed.reflection).toBe('');
   });
 
+  it('accepts a spoken-correction parse: the final value wins (EC5 contract fixture)', () => {
+    // "drank 3 glasses — actually 4" → the model must emit 4 (prompt rule 3).
+    // The live model isn't jest-reachable; this pins the schema side of the
+    // golden fixture so the expected shape is executable (qa gate).
+    const parsed = parsedEntrySchema.parse({
+      ...validEntry,
+      logs: [{ ...validLog, category: 'water', value: 4, unit: 'glasses', duration_min: null }],
+    });
+    expect(parsed.logs[0].value).toBe(4);
+  });
+
+  it('accepts a relative-date parse: "yesterday" resolved to a calendar day (EC6 contract fixture)', () => {
+    // "yesterday's workout" with local context 2026-08-23 → occurred_on
+    // 2026-08-22 (prompt rule 2). Same caveat as EC5: schema side only.
+    const parsed = parsedEntrySchema.parse({
+      ...validEntry,
+      logs: [{ ...validLog, occurred_on: '2026-08-22' }],
+    });
+    expect(parsed.logs[0].occurred_on).toBe('2026-08-22');
+  });
+
   it('accepts a non-log capture: is_loggable false, zero logs (EC7)', () => {
     const parsed = parsedEntrySchema.parse({
       ...validEntry,

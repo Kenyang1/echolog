@@ -42,24 +42,45 @@ Deno.serve(async (req) => {
   // untraceable survivors of a "deleted" account. Removal shifts the
   // window, so each pass re-lists from the start; the pass cap is a
   // runaway backstop far above any real archive.
+  // Error logs carry .name only: a storage message can embed the object key,
+  // which contains the user id (edge-function gate; §9.5 adjacent).
   const PAGE = 100;
   for (let pass = 0; pass < 1000; pass++) {
     const { data: files, error: listError } = await admin.storage
       .from('audio')
       .list(user.id, { limit: PAGE });
     if (listError) {
-      console.error('delete-account storage list failed', listError.message);
-      return json({ ok: false, error: 'could not clear stored audio' }, 500);
+      console.error('delete-account storage list failed', listError.name ?? 'error');
+      return json({ ok: false, error: "couldn't clear stored audio" }, 500);
     }
     if (!files || files.length === 0) break;
+    // Folder placeholder rows (id: null) are not removable objects; if only
+    // those remain, stop — the verification below fails closed on them
+    // (edge-function gate: remove() no-ops on them with error: null).
+    const removable = files.filter((f) => f.id !== null);
+    if (removable.length === 0) break;
     const { error: removeError } = await admin.storage
       .from('audio')
-      .remove(files.map((f) => `${user.id}/${f.name}`));
+      .remove(removable.map((f) => `${user.id}/${f.name}`));
     if (removeError) {
-      console.error('delete-account storage remove failed', removeError.message);
-      return json({ ok: false, error: 'could not clear stored audio' }, 500);
+      console.error('delete-account storage remove failed', removeError.name ?? 'error');
+      return json({ ok: false, error: "couldn't clear stored audio" }, 500);
     }
-    if (files.length < PAGE) break;
+  }
+
+  // VERIFIED, for real this time (audit B13): the prefix must actually be
+  // empty before the account goes. A silent partial removal, a nested
+  // survivor, or cap exhaustion all land here and abort — voice files must
+  // never become untraceable survivors of a deleted account.
+  const { data: leftover, error: verifyError } = await admin.storage
+    .from('audio')
+    .list(user.id, { limit: 1 });
+  if (verifyError || (leftover && leftover.length > 0)) {
+    console.error(
+      'delete-account sweep incomplete',
+      verifyError ? (verifyError.name ?? 'error') : 'objects remain'
+    );
+    return json({ ok: false, error: "couldn't clear stored audio" }, 500);
   }
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
@@ -67,7 +88,7 @@ Deno.serve(async (req) => {
     // Stable copy to the client (audit B14, this function's half): internal
     // detail goes to the log, never to the UI.
     console.error('delete-account failed', deleteError.message);
-    return json({ ok: false, error: 'could not delete the account' }, 500);
+    return json({ ok: false, error: "couldn't delete the account" }, 500);
   }
 
   console.log(JSON.stringify({ fn: 'delete-account', ok: true }));
