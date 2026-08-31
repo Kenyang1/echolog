@@ -43,7 +43,7 @@ beforeEach(() => {
 });
 
 describe('parseTranscript vendor payload (SPEC §9.4)', () => {
-  it('sends EXACTLY transcript + epochMs + timezone — nothing else, ever', async () => {
+  it('EC-: sends EXACTLY transcript + epochMs + timezone — nothing else, ever', async () => {
     invoke.mockResolvedValue({
       data: { ok: true, parsed: PARSED, model: 'claude-haiku-4-5', latencyMs: 900 },
       error: null,
@@ -61,7 +61,7 @@ describe('parseTranscript vendor payload (SPEC §9.4)', () => {
     expect(JSON.stringify(body)).not.toMatch(/@|user_?id|email|name/i);
   });
 
-  it('falls back to the device zone when none is stored', async () => {
+  it('EC-: falls back to the device zone when none is stored', async () => {
     invoke.mockResolvedValue({
       data: { ok: true, parsed: PARSED, model: 'm', latencyMs: 1 },
       error: null,
@@ -86,14 +86,14 @@ describe('parseTranscript vendor payload (SPEC §9.4)', () => {
     expect(result.parsed.logs).toEqual([]);
   });
 
-  it('rejects an out-of-contract 200 with a PipelineError', async () => {
+  it('EC-: rejects an out-of-contract 200 with a PipelineError', async () => {
     invoke.mockResolvedValue({ data: { ok: true, wrong: 'shape' }, error: null });
     await expect(parseTranscript('hi', 1)).rejects.toThrow(PipelineError);
   });
 });
 
 describe('transcribeAudio vendor payload', () => {
-  it('sends exactly audioBase64 + filename + mimeType, with a constant filename', async () => {
+  it('EC-: sends exactly audioBase64 + filename + mimeType, with a constant filename', async () => {
     invoke.mockResolvedValue({ data: { ok: true, transcript: 'heard words' }, error: null });
     await expect(transcribeAudio('file:///cache/a.m4a')).resolves.toBe('heard words');
     const [fn, { body }] = invoke.mock.calls[0];
@@ -102,12 +102,12 @@ describe('transcribeAudio vendor payload', () => {
     expect(body.filename).toBe('recording.m4a'); // W9: never a client-varied string
   });
 
-  it('passes an empty transcript through for the caller to judge (B9)', async () => {
+  it('EC-: passes an empty transcript through for the caller to judge (B9)', async () => {
     invoke.mockResolvedValue({ data: { ok: true, transcript: '' }, error: null });
     await expect(transcribeAudio('file:///cache/a.m4a')).resolves.toBe('');
   });
 
-  it('surfaces the server error body as a non-network PipelineError', async () => {
+  it('EC-: surfaces the server error body as a non-network PipelineError', async () => {
     invoke.mockResolvedValue({
       data: null,
       error: new FunctionsHttpError({
@@ -122,14 +122,14 @@ describe('transcribeAudio vendor payload', () => {
 });
 
 describe('isNetworkFailure (the outbox routing decision, W24)', () => {
-  it('classifies wire failures as network', () => {
+  it('EC10: classifies wire failures as network', () => {
     expect(isNetworkFailure(new FunctionsFetchError({} as Response))).toBe(true);
     expect(isNetworkFailure(new Error('Network request failed'))).toBe(true);
     expect(isNetworkFailure(new Error('Failed to fetch'))).toBe(true);
     expect(isNetworkFailure(new PipelineError('parse', 'x', true))).toBe(true);
   });
 
-  it('classifies server and local failures as NOT network', () => {
+  it('EC10: classifies server and local failures as NOT network', () => {
     expect(isNetworkFailure(new Error('anthropic 500: boom'))).toBe(false);
     expect(isNetworkFailure(new PipelineError('parse', 'bad shape'))).toBe(false);
     expect(isNetworkFailure(undefined)).toBe(false);

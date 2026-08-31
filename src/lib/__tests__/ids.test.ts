@@ -4,14 +4,14 @@ import { newClientId } from '@/lib/ids';
 // a malformed or colliding id would silently merge two different captures.
 
 describe('newClientId', () => {
-  it('produces RFC 4122 v4 shaped ids', () => {
+  it('EC-: produces RFC 4122 v4 shaped ids', () => {
     const id = newClientId();
     expect(id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
     );
   });
 
-  it('never repeats across a burst of generations', () => {
+  it('EC-: never repeats across a burst of generations', () => {
     const seen = new Set<string>();
     for (let i = 0; i < 1000; i++) seen.add(newClientId());
     expect(seen.size).toBe(1000);

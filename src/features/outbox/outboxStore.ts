@@ -3,6 +3,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 
 import type { SaveEntryInput } from '@/features/entries/saveEntry';
 import type { ParsedEntry } from '@/features/parsing/schema';
+import { getLiveStashes } from '@/features/recording/audioFiles';
 import { getDeviceTimezone } from '@/lib/dates';
 import { newClientId } from '@/lib/ids';
 import { supabase } from '@/lib/supabase';
@@ -45,6 +46,9 @@ export type OutboxItem = {
    *  time arrives, so a burst of foreground/connectivity events cannot burn
    *  every strike in seconds. */
   nextAttemptAt?: number;
+  /** profiles.keep_audio was ON at capture (audit B2): the drain keeps the
+   *  m4a after transcription so it can upload once the entry saves. */
+  keepAudio?: boolean;
   /** 'stuck' (audit B23): repeated real failures — parked visibly for the
    *  user to keep-trying or let go; never silently retried forever. */
   status: 'pending' | 'ready' | 'stuck';
@@ -107,6 +111,11 @@ export function getOutboxItems(): OutboxItem[] {
   return items;
 }
 
+/** The sweep's namespace: every audio file under outbox/stash custody
+ *  matches this. Exported so tests and stashKeptTake's naming can never
+ *  silently diverge from what the sweep reclaims (qa gate). */
+export const OUTBOX_AUDIO_PATTERN = /\/ob-[^/]+\.m4a$/;
+
 /** Delete any ob-*.m4a in the document directory that no queue item owns
  *  (privacy gate): a crash or failed persist can strand a moved recording
  *  with no owning record — without this sweep that voice audio would live
@@ -114,11 +123,16 @@ export function getOutboxItems(): OutboxItem[] {
 export function sweepOrphanAudio(): void {
   try {
     const known = new Set(items.map((i) => i.audioPath).filter(Boolean));
+    // A live stash (owned only by the in-memory pendingEntry) is not an
+    // orphan — a capture racing a slow cold-start load must survive it
+    // (re-verify gate).
+    const live = getLiveStashes();
     for (const child of new Directory(Paths.document).list()) {
       if (
         child instanceof File &&
-        /\/ob-[^/]+\.m4a$/.test(child.uri) &&
-        !known.has(child.uri)
+        OUTBOX_AUDIO_PATTERN.test(child.uri) &&
+        !known.has(child.uri) &&
+        !live.has(child.uri)
       ) {
         try {
           child.delete();
@@ -146,15 +160,45 @@ export async function loadOutbox(): Promise<OutboxItem[]> {
     readOk = false;
   }
   loaded = true;
-  if (readOk) sweepOrphanAudio();
+  if (readOk) {
+    sweepOrphanAudio();
+    ageOutKeptAudio();
+  }
   notify();
   return items;
+}
+
+/** Bound the backed-up retention window (privacy gate): a kept take whose
+ *  TRANSCRIPT is already safe but that nobody has reviewed in two weeks
+ *  stops waiting — the words remain, only the audio ages out. Items still
+ *  awaiting transcription are untouched: their audio IS the words. */
+const AUDIO_AGE_OUT_MS = 14 * 86_400_000;
+
+function ageOutKeptAudio(): void {
+  const cutoff = Date.now() - AUDIO_AGE_OUT_MS;
+  let aged = false;
+  items = items.map((item) => {
+    if (item.audioPath && item.keepAudio && item.text && item.capturedAt < cutoff) {
+      try {
+        new File(item.audioPath).delete();
+      } catch {
+        // already gone — fine
+      }
+      aged = true;
+      return { ...item, audioPath: undefined };
+    }
+    return item;
+  });
+  if (aged) void persist().catch(() => {});
 }
 
 export async function enqueueVoice(
   tempUri: string,
   durationMs: number,
-  capturedAt: number
+  capturedAt: number,
+  /** Capture-time intent (audit B2): stamped, not re-read at drain time, so
+   *  toggling the setting later never changes an existing note's fate. */
+  keepAudio = false
 ): Promise<void> {
   assertCapacity();
   const id = newOutboxId();
@@ -176,6 +220,7 @@ export async function enqueueVoice(
       durationMs,
       capturedAt,
       timezone: getDeviceTimezone(),
+      keepAudio,
       failures: 0,
       status: 'pending',
     },
@@ -230,15 +275,25 @@ export async function enqueueText(text: string, capturedAt: number): Promise<voi
 }
 
 /** A voice capture whose transcription already succeeded before the network
- *  dropped — keeps its voice identity but skips STT when drained. */
+ *  dropped — keeps its voice identity but skips STT when drained. When the
+ *  user opted into audio retention, the take rides along under outbox
+ *  custody (moved out of the volatile cache) so it can upload after save. */
 export async function enqueueTranscript(
   transcript: string,
   durationMs: number,
-  capturedAt: number
+  capturedAt: number,
+  audioToKeepUri?: string
 ): Promise<void> {
   assertCapacity();
   const id = newOutboxId();
   const userId = await currentUserId();
+  let audioPath: string | undefined;
+  let destination: File | undefined;
+  if (audioToKeepUri) {
+    destination = new File(Paths.document, `${id}.m4a`);
+    new File(audioToKeepUri).move(destination);
+    audioPath = destination.uri;
+  }
   items = [
     ...items,
     {
@@ -246,9 +301,11 @@ export async function enqueueTranscript(
       kind: 'voice',
       userId,
       text: transcript,
+      audioPath,
       durationMs,
       capturedAt,
       timezone: getDeviceTimezone(),
+      keepAudio: Boolean(audioToKeepUri),
       failures: 0,
       status: 'pending',
     },
@@ -257,8 +314,16 @@ export async function enqueueTranscript(
   try {
     await persist();
   } catch (e) {
-    // Roll back: the caller's recovery alert keeps the transcript alive.
+    // Roll back: the caller's recovery alert keeps the transcript alive,
+    // and a kept take moves back so that alert's uri stays valid.
     items = items.filter((i) => i.id !== id);
+    if (destination && audioToKeepUri) {
+      try {
+        destination.move(new File(audioToKeepUri));
+      } catch {
+        // sweep territory
+      }
+    }
     notify();
     throw e;
   }
@@ -311,8 +376,9 @@ export async function updateItem(id: string, patch: Partial<OutboxItem>): Promis
 
 /** Delete an item's audio file and forget the path — used the moment a
  *  transcript is safely persisted (SPEC §9.1: audio has served its purpose).
- *  TODO(keep_audio): when profiles.keep_audio gets wired (audit B2/B3), an
- *  opted-in user's audio should upload to storage instead of deleting here. */
+ *  keep_audio is wired (audit B2/B3): the drain skips this call for opted-in
+ *  items, whose audio waits under custody — bounded by ageOutKeptAudio —
+ *  until the post-save upload in audioRetention.ts settles it. */
 export async function clearItemAudio(id: string): Promise<void> {
   const item = items.find((i) => i.id === id);
   if (item?.audioPath) {
@@ -327,9 +393,18 @@ export async function clearItemAudio(id: string): Promise<void> {
   await persist();
 }
 
-export async function removeItem(id: string): Promise<void> {
+export async function removeItem(
+  id: string,
+  opts?: {
+    /** Detach WITHOUT deleting the audio: the caller is handing the file to
+     *  a background upload (reliability gate). The file keeps its ob-* name,
+     *  so if that upload never finishes, the next launch's sweep reclaims
+     *  it — settled one way or the other. */
+    preserveAudio?: boolean;
+  }
+): Promise<void> {
   const item = items.find((i) => i.id === id);
-  if (item?.audioPath) {
+  if (!opts?.preserveAudio && item?.audioPath) {
     try {
       new File(item.audioPath).delete();
     } catch {

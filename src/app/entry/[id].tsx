@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -22,6 +23,7 @@ import {
   useEntry,
   useUpdateJournal,
 } from '@/features/entries/queries';
+import { supabase } from '@/lib/supabase';
 import { languageTag, t } from '@/locales/i18n';
 import { colors, fonts, moodRamp, radii, spacing, type } from '@/theme/tokens';
 import type { Log } from '@/types/db';
@@ -72,6 +74,99 @@ export default function EntryDetailScreen() {
   const journalText = journal ?? entry?.polished_text ?? '';
   const dirty = entry !== undefined && journal !== null && journal !== (entry.polished_text ?? '');
 
+  // Kept voice note (audit B2): the private bucket needs a short-lived
+  // signed URL, fetched on first tap — never eagerly for every entry.
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioLoading, setAudioLoading] = useState(false);
+  const [audioError, setAudioError] = useState(false);
+  // keepAudioSessionActive closes expo-audio's 100ms deactivate-on-pause
+  // race against the recorder (SDK 54 gate) — the two surfaces share one
+  // global audio session.
+  const player = useAudioPlayer(audioUrl ?? undefined, { keepAudioSessionActive: true });
+  const playerStatus = useAudioPlayerStatus(player);
+  const autoPlayedRef = useRef(false);
+  useEffect(() => {
+    // Autoplay once the NEW player (recreated when its source arrives) has
+    // actually buffered: iOS maps play() to playImmediately(atRate:), which
+    // silently drops the rate request on an unbuffered remote URL (SDK 54
+    // gate BLOCK). And set the audio mode first — without playsInSilentMode
+    // a muted iPhone plays silence while the UI shows "pause" (gate BLOCK).
+    // NOTE: setAudioModeAsync REPLACES the whole native session config;
+    // useRecorder re-sets its own mode on every start(), which is what keeps
+    // these two surfaces from fighting (documented both ends).
+    if (!audioUrl || !playerStatus.isLoaded || autoPlayedRef.current) return;
+    autoPlayedRef.current = true;
+    void (async () => {
+      try {
+        await setAudioModeAsync({ playsInSilentMode: true });
+      } catch {
+        // mode is best-effort; play regardless
+      }
+      player.play();
+    })();
+  }, [audioUrl, playerStatus.isLoaded, player]);
+
+  // A failed or expired signed URL emits NO status event on iOS (the
+  // publisher only fires on ready) — without a timeout the row would show
+  // "play" and no-op forever (SDK 54 gate). 12s covers slow links.
+  useEffect(() => {
+    if (!audioUrl || playerStatus.isLoaded) return;
+    const timer = setTimeout(() => {
+      setAudioError(true);
+      setAudioUrl(null);
+      autoPlayedRef.current = false;
+    }, 12_000);
+    return () => clearTimeout(timer);
+  }, [audioUrl, playerStatus.isLoaded]);
+
+  const audioFetchedAtRef = useRef(0);
+  const toggleRecording = async () => {
+    if (!entry?.audio_path || audioLoading) return;
+    // A signed URL lives 300s — resuming after a long pause must re-sign,
+    // not replay a dead URL with no error surface (re-verify gate).
+    const urlFresh = Date.now() - audioFetchedAtRef.current < 240_000;
+    if (audioUrl && urlFresh) {
+      if (playerStatus.playing) {
+        player.pause();
+      } else {
+        try {
+          await setAudioModeAsync({ playsInSilentMode: true });
+        } catch {
+          // best-effort
+        }
+        // A finished item parks at the end and play() is a no-op there
+        // (SDK 54 gate BLOCK): rewind first or the button dies after one
+        // listen.
+        if (playerStatus.didJustFinish || playerStatus.currentTime >= playerStatus.duration) {
+          try {
+            await player.seekTo(0);
+          } catch {
+            // seek is best-effort; play below still covers the common case
+          }
+        }
+        player.play();
+      }
+      return;
+    }
+    setAudioLoading(true);
+    setAudioError(false);
+    try {
+      // Short-lived by design (privacy gate): a tap-to-play interaction
+      // needs minutes, not the hour a bearer URL to raw voice would live.
+      const { data, error } = await supabase.storage
+        .from('audio')
+        .createSignedUrl(entry.audio_path, 300);
+      if (error || !data?.signedUrl) throw new Error(error?.message);
+      audioFetchedAtRef.current = Date.now();
+      autoPlayedRef.current = false; // a refreshed source autoplays again
+      setAudioUrl(data.signedUrl);
+    } catch {
+      setAudioError(true);
+    } finally {
+      setAudioLoading(false);
+    }
+  };
+
   if (!entry) {
     return (
       <Screen>
@@ -93,10 +188,13 @@ export default function EntryDetailScreen() {
         text: t('entry.delete.confirm'),
         style: 'destructive',
         onPress: () =>
-          deleteEntry.mutate(entry.id, {
-            onSuccess: () => router.back(),
-            onError: (e) => Alert.alert(t('entry.delete.errorTitle'), e.message),
-          }),
+          deleteEntry.mutate(
+            { id: entry.id, audioPath: entry.audio_path },
+            {
+              onSuccess: () => router.back(),
+              onError: (e) => Alert.alert(t('entry.delete.errorTitle'), e.message),
+            }
+          ),
       },
     ]);
   };
@@ -139,6 +237,48 @@ export default function EntryDetailScreen() {
                 </View>
               ))}
             </View>
+          ) : null}
+
+          {entry.sensitive ? (
+            // The quiet crisis banner is the entry's PERMANENT treatment
+            // (SPEC §9.8, §10 row 16; audit B20) — it must exist wherever
+            // the entry is read, and doubly so now that this screen can
+            // replay the recording of a heavy moment (privacy gate BLOCK).
+            <View style={styles.sensitiveBanner}>
+              <Text style={styles.sensitiveText}>{t('review.sensitiveMessage')}</Text>
+            </View>
+          ) : null}
+
+          {entry.audio_path ? (
+            <Pressable
+              style={[styles.logRow, styles.audioRow]}
+              onPress={() => void toggleRecording()}
+              disabled={audioLoading}
+            >
+              <View style={styles.logIcon}>
+                {audioLoading ? (
+                  <ActivityIndicator size="small" color={colors.violet} />
+                ) : (
+                  <Ionicons
+                    name={playerStatus.playing ? 'pause' : 'play'}
+                    size={18}
+                    color={colors.violet}
+                  />
+                )}
+              </View>
+              <View>
+                <Text style={styles.logCategory}>{t('entry.recording.label')}</Text>
+                <Text style={styles.logSummary}>
+                  {t(
+                    audioError
+                      ? 'entry.recording.error'
+                      : playerStatus.playing
+                        ? 'entry.recording.pause'
+                        : 'entry.recording.play'
+                  )}
+                </Text>
+              </View>
+            </Pressable>
           ) : null}
 
           <TextInput
@@ -281,6 +421,22 @@ const styles = StyleSheet.create({
     borderRadius: radii.field,
     padding: spacing.md,
     marginBottom: spacing.sm,
+  },
+  audioRow: {
+    marginTop: spacing.md,
+    marginBottom: 0,
+  },
+  sensitiveBanner: {
+    marginTop: spacing.md,
+    backgroundColor: colors.wash,
+    borderRadius: radii.field,
+    padding: spacing.md,
+  },
+  sensitiveText: {
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.inkSoft,
   },
   logIcon: {
     width: 36,

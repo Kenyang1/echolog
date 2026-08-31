@@ -29,6 +29,7 @@ import {
   signInGoogle,
 } from '@/features/auth/oauth';
 import { useEntries } from '@/features/entries/queries';
+import { getOutboxItems } from '@/features/outbox/outboxStore';
 import { success } from '@/lib/haptics';
 import { t } from '@/locales/i18n';
 import { colors, controls, fonts, radii, shadows, spacing } from '@/theme/tokens';
@@ -94,23 +95,33 @@ export default function AuthScreen() {
   // (shared by email log-in and OAuth log-in).
   const confirmLocalEntries = (proceed: () => void) => {
     const localCount = entries?.length ?? 0;
-    if (localCount === 0) {
+    if (localCount === 0 && getOutboxItems().length === 0) {
       proceed();
       return;
     }
-    Alert.alert(
-      t('auth.localEntriesWarning.title'),
-      t(
-        localCount === 1
-          ? 'auth.localEntriesWarning.oneEntry'
-          : 'auth.localEntriesWarning.manyEntries',
-        { count: localCount }
-      ),
-      [
-        { text: t('auth.localEntriesWarning.goBack'), style: 'cancel' },
-        { text: t('auth.localEntriesWarning.logInAnyway'), onPress: proceed },
-      ]
-    );
+    // Queued captures are cleared on an identity switch (audit B4) — say so
+    // instead of clearing silently (audit W65). This must fire even with
+    // ZERO synced entries: a non-empty outbox alone is words at stake
+    // (privacy gate — the localCount early-return above must not skip it).
+    const outboxCount = getOutboxItems().length;
+    const parts: string[] = [];
+    if (localCount > 0) {
+      parts.push(
+        t(
+          localCount === 1
+            ? 'auth.localEntriesWarning.oneEntry'
+            : 'auth.localEntriesWarning.manyEntries',
+          { count: localCount }
+        )
+      );
+    }
+    if (outboxCount > 0) {
+      parts.push(t('auth.localEntriesWarning.pendingNotesSuffix'));
+    }
+    Alert.alert(t('auth.localEntriesWarning.title'), parts.join('\n\n'), [
+      { text: t('auth.localEntriesWarning.goBack'), style: 'cancel' },
+      { text: t('auth.localEntriesWarning.logInAnyway'), onPress: proceed },
+    ]);
   };
 
   const submitLogin = async () => {

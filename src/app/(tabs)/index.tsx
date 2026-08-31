@@ -34,12 +34,14 @@ import {
 } from '@/features/parsing/pendingEntry';
 import { consumeRetryDraft } from '@/features/parsing/retryDraft';
 import { journalOnlyEntry } from '@/features/parsing/schema';
-import { discardRecording } from '@/features/recording/audioFiles';
+import { discardRecording, stashKeptTake } from '@/features/recording/audioFiles';
+import { getKeepAudioCache } from '@/features/settings/keepAudio';
 import { RecordingOverlay } from '@/features/recording/RecordingOverlay';
 import { useRecorder, type RecordingResult } from '@/features/recording/useRecorder';
 import { TypeOverlay } from '@/features/typing/TypeOverlay';
 import { eyebrowDate, getDeviceTimezone } from '@/lib/dates';
 import { newClientId } from '@/lib/ids';
+import { supabase } from '@/lib/supabase';
 import { tick } from '@/lib/haptics';
 import { t } from '@/locales/i18n';
 import { colors, controls, fonts, radii, shadows, spacing, type } from '@/theme/tokens';
@@ -52,6 +54,7 @@ function pendingFromSavePayload(item: OutboxItem): PendingEntry | null {
   if (!p) return null;
   return {
     clientId: p.clientId,
+    userId: p.expectedUserId,
     transcript: p.transcript,
     parsed: {
       is_loggable: true,
@@ -171,10 +174,18 @@ export default function TalkScreen() {
       transcript: string,
       source: 'voice' | 'text',
       durationMs: number,
-      capturedAt: number
+      capturedAt: number,
+      /** A kept take (audit B2) riding along to upload after the save. */
+      audioUri?: string
     ) => {
       const timezone = getDeviceTimezone();
       const { parsed, model, latencyMs } = await parseTranscript(transcript, capturedAt, timezone);
+      // Capture identity for the save's expected_user_id assertion
+      // (re-verify gate): a sign-out while Review sits open must not write
+      // these words into the next account.
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (getPendingEntry()) {
         // 1-deep rule (SPEC edge case 17): never overwrite an in-flight
         // capture. Throwing routes these words into the caller's recovery
@@ -183,6 +194,7 @@ export default function TalkScreen() {
       }
       setPendingEntry({
         clientId: newClientId(), // idempotency key for the eventual save (B6)
+        userId: session?.user.id,
         transcript,
         parsed,
         model,
@@ -190,6 +202,7 @@ export default function TalkScreen() {
         durationMs,
         capturedAt,
         timezone,
+        audioUri,
         source,
       });
       if (source === 'text') setTypeClearSignal((n) => n + 1);
@@ -207,7 +220,9 @@ export default function TalkScreen() {
       message: string,
       /** A busy review slot or a storage failure is not a parse failure —
        *  callers pass an honest title for those (copy gate). */
-      title?: string
+      title?: string,
+      /** A kept take (audit B2) that must be settled on every exit. */
+      audioUri?: string
     ) => {
       Alert.alert(title ?? t('talk.parseRecovery.title'), message, [
         {
@@ -216,14 +231,16 @@ export default function TalkScreen() {
             if (busyRef.current) return;
             setBusy(true);
             try {
-              await parseAndReview(transcript, source, durationMs, capturedAt);
+              await parseAndReview(transcript, source, durationMs, capturedAt, audioUri);
             } catch (e) {
               offerParseRecovery(
                 transcript,
                 source,
                 durationMs,
                 capturedAt,
-                e instanceof Error ? e.message : t('common.stillNotWorking')
+                e instanceof Error ? e.message : t('common.stillNotWorking'),
+                undefined,
+                audioUri
               );
             } finally {
               setBusy(false);
@@ -236,7 +253,15 @@ export default function TalkScreen() {
             if (busyRef.current || getPendingEntry()) {
               // The 1-deep slot is occupied (SPEC edge case 17) — never
               // clobber it; keep the words alive by re-offering.
-              offerParseRecovery(transcript, source, durationMs, capturedAt, message);
+              offerParseRecovery(
+                transcript,
+                source,
+                durationMs,
+                capturedAt,
+                message,
+                title,
+                audioUri
+              );
               return;
             }
             setPendingEntry({
@@ -248,13 +273,21 @@ export default function TalkScreen() {
               durationMs,
               capturedAt,
               timezone: getDeviceTimezone(),
+              audioUri,
               source,
             });
             if (source === 'text') setTypeClearSignal((n) => n + 1);
             router.push('/review');
           },
         },
-        { text: t('common.discard'), style: 'cancel' },
+        {
+          text: t('common.discard'),
+          style: 'cancel',
+          // Discarding the words discards the kept take with them (B1).
+          onPress: () => {
+            if (audioUri) discardRecording(audioUri);
+          },
+        },
         // Not dismissable: the words exist only in this alert's closure —
         // an Android back-tap must not silently destroy them (privacy gate).
       ], { cancelable: false });
@@ -277,7 +310,12 @@ export default function TalkScreen() {
             // its own try/catch (B7/B10): if storage refuses, the user hears
             // the truth instead of a success toast over silent loss.
             try {
-              await enqueueVoice(result.uri, result.durationMs, result.startedAt);
+              await enqueueVoice(
+                result.uri,
+                result.durationMs,
+                result.startedAt,
+                getKeepAudioCache()
+              );
               Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
             } catch (enqueueError) {
               // enqueueVoice rolled the move back, so result.uri is still
@@ -336,26 +374,42 @@ export default function TalkScreen() {
           );
           return;
         }
-        // Transcript in hand — the audio has served its purpose. Delete it
-        // (SPEC §9.1 "transcribe, then delete"; audit B1).
-        discardRecording(result.uri);
+        // Custody decision (audit B1/B2): the default path deletes now
+        // (SPEC §9.1 "transcribe, then delete"); an opted-in take is STASHED
+        // under document custody (sweep-reclaimable if the app dies on
+        // Review — privacy gate) and rides to Review to upload after save.
+        const keptAudioUri = getKeepAudioCache() ? stashKeptTake(result.uri) : undefined;
+        if (!keptAudioUri) discardRecording(result.uri);
         try {
-          await parseAndReview(transcript, 'voice', result.durationMs, result.startedAt);
+          await parseAndReview(
+            transcript,
+            'voice',
+            result.durationMs,
+            result.startedAt,
+            keptAudioUri
+          );
         } catch (e) {
           if (isNetworkFailure(e)) {
             try {
-              await enqueueTranscript(transcript, result.durationMs, result.startedAt);
+              await enqueueTranscript(
+                transcript,
+                result.durationMs,
+                result.startedAt,
+                keptAudioUri
+              );
               Alert.alert(t('outbox.savedOffline.title'), t('outbox.savedOffline.message'));
             } catch (enqueueError) {
               // Storage refused too — keep the words alive in the recovery
-              // loop instead of pretending they were saved.
+              // loop instead of pretending they were saved. (A kept take was
+              // moved back by the rollback, so its uri is still valid.)
               offerParseRecovery(
                 transcript,
                 'voice',
                 result.durationMs,
                 result.startedAt,
                 enqueueFailureMessage(enqueueError),
-                t('outbox.saveFailed.title')
+                t('outbox.saveFailed.title'),
+                keptAudioUri
               );
             }
             return;
@@ -368,7 +422,8 @@ export default function TalkScreen() {
             e instanceof Error ? e.message : t('common.somethingWentWrong'),
             e instanceof Error && e.message === t('errors.reviewBusy')
               ? t('common.somethingWentWrong')
-              : undefined
+              : undefined,
+            keptAudioUri
           );
         }
       } catch (e) {
@@ -399,7 +454,12 @@ export default function TalkScreen() {
         // gates). The outbox transcribes it and offers it for review.
         void (async () => {
           try {
-            await enqueueVoice(result.uri, result.durationMs, result.startedAt);
+            await enqueueVoice(
+              result.uri,
+              result.durationMs,
+              result.startedAt,
+              getKeepAudioCache()
+            );
             Alert.alert(
               t('talk.recordingInterrupted.title'),
               t('talk.recordingInterrupted.savedMessage')
@@ -485,6 +545,7 @@ export default function TalkScreen() {
       // The outbox id doubles as the idempotency key (B6): it survives an
       // app kill, so a resurrected item's re-save dedupes server-side.
       clientId: item.id,
+      userId: item.userId,
       transcript: item.transcript ?? item.text ?? '',
       parsed: item.parsed,
       model: item.model ?? 'outbox',
@@ -492,6 +553,7 @@ export default function TalkScreen() {
       durationMs: item.durationMs,
       capturedAt: item.capturedAt,
       timezone: item.timezone,
+      audioUri: item.keepAudio ? item.audioPath : undefined,
       source: item.kind,
       outboxId: item.id,
     });

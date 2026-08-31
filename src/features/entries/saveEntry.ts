@@ -25,6 +25,9 @@ export type SaveEntryInput = {
    *  else — a sign-out racing the drain must never write into the next
    *  account (re-verify gate). */
   expectedUserId?: string;
+  /** Client-side only — NEVER serialized into the RPC payload. A kept take
+   *  (audit B2) that uploads after the save succeeds; see retainAudio. */
+  audioUri?: string;
   /** Edge case 13: entries confirmed between midnight and 4am can belong to yesterday. */
   logForYesterday?: boolean;
 };
@@ -76,6 +79,9 @@ export type SaveEntryResult = {
    *  dedupe, nothing new (including edits) was written. The UI says "already
    *  saved" instead of celebrating (reliability gate). */
   inserted: boolean;
+  /** The identity this entry was saved under — the owner assertion for any
+   *  follow-up write (audio retention) that runs after the save commits. */
+  userId: string;
 };
 
 /** Writes one entries row + N logs rows in a single transaction via the
@@ -96,10 +102,16 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
   }
 
   const { data, error } = await supabase.rpc('save_entry', buildSaveEntryArgs(input));
-  if (error) throw new Error(error.message);
+  if (error) {
+    // The RPC's identity assertion fires when a sign-out raced this save —
+    // surface it as the session problem it is, not raw SQL text.
+    throw new Error(
+      /identity mismatch/i.test(error.message) ? t('errors.noSession') : error.message
+    );
+  }
   const row = data as { id?: unknown; inserted?: unknown } | null;
   if (!row || typeof row.id !== 'string' || row.id.length === 0) {
     throw new Error(t('errors.incompleteSave'));
   }
-  return { id: row.id, inserted: row.inserted !== false };
+  return { id: row.id, inserted: row.inserted !== false, userId: session.user.id };
 }

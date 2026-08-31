@@ -118,6 +118,10 @@ export function useRecorder(
       }
       // iOS refuses to record without this audio mode (expo-audio v54 docs);
       // doNotMix so another app's audio pauses instead of bleeding in.
+      // NOTE: setAudioModeAsync REPLACES the whole native session config —
+      // re-setting it on EVERY start() is load-bearing, because the entry
+      // detail's playback surface sets its own (non-recording) mode
+      // (documented both ends; SDK 54 gate).
       await setAudioModeAsync({
         allowsRecording: true,
         playsInSilentMode: true,

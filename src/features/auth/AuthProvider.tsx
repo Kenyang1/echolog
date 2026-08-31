@@ -11,6 +11,7 @@ import {
 import { AppState } from 'react-native';
 
 import { clearOutbox } from '@/features/outbox/outboxStore';
+import { loadKeepAudioCache, setKeepAudioCache } from '@/features/settings/keepAudio';
 import { getDeviceTimezone } from '@/lib/dates';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { t } from '@/locales/i18n';
@@ -49,11 +50,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     let cancelled = false;
 
+    // Offline cold start (privacy gate): restore the last-known keep_audio
+    // opt-in before any capture can happen; server truth overwrites below.
+    void loadKeepAudioCache();
+
     const ensureProfile = async (session: Session) => {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('profiles')
-        .upsert({ id: session.user.id, timezone: getDeviceTimezone() });
+        .upsert({ id: session.user.id, timezone: getDeviceTimezone() })
+        .select('keep_audio')
+        .single();
       if (error) throw error;
+      // Seed the capture pipeline's mirror of the opt-in (audit B2) — this
+      // runs at boot and on every identity change, so module code can read
+      // the flag without a React context.
+      setKeepAudioCache(Boolean((data as { keep_audio?: boolean } | null)?.keep_audio));
     };
 
     const bootstrapAnonymous = async () => {
@@ -123,6 +134,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
         if (lastUserIdRef.current && lastUserIdRef.current !== session.user.id) {
           void clearOutbox();
           queryClient.clear();
+          // Drop the keep_audio mirror to the safe direction SYNCHRONOUSLY
+          // (privacy audit): ensureProfile below is un-awaited, and for that
+          // round trip the previous user's opt-in must not retain the new
+          // user's audio. The profile seed then restores the real value.
+          setKeepAudioCache(false);
           ensureProfile(session).catch(() => {});
         }
         lastUserIdRef.current = session.user.id;
