@@ -134,10 +134,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
         if (lastUserIdRef.current && lastUserIdRef.current !== session.user.id) {
           void clearOutbox();
           queryClient.clear();
-          // If the new identity's profile can't load, the mirror must NOT
-          // keep serving the previous user's opt-in (privacy gate): fail to
-          // the safe direction until a real seed arrives.
-          ensureProfile(session).catch(() => setKeepAudioCache(false));
+          // Drop the keep_audio mirror to the safe direction SYNCHRONOUSLY
+          // (privacy audit): ensureProfile below is un-awaited, and for that
+          // round trip the previous user's opt-in must not retain the new
+          // user's audio. The profile seed then restores the real value.
+          setKeepAudioCache(false);
+          ensureProfile(session).catch(() => {});
         }
         lastUserIdRef.current = session.user.id;
         setState({ status: 'ready', session });

@@ -59,13 +59,16 @@ Deno.serve(async (req) => {
     // (edge-function gate: remove() no-ops on them with error: null).
     const removable = files.filter((f) => f.id !== null);
     if (removable.length === 0) break;
-    const { error: removeError } = await admin.storage
+    const { data: removed, error: removeError } = await admin.storage
       .from('audio')
       .remove(removable.map((f) => `${user.id}/${f.name}`));
     if (removeError) {
       console.error('delete-account storage remove failed', removeError.name ?? 'error');
       return json({ ok: false, error: "couldn't clear stored audio" }, 500);
     }
+    // A 200 that deleted nothing means no progress is possible — reach the
+    // fail-closed verification below in two round trips, not a thousand.
+    if (!removed || removed.length === 0) break;
   }
 
   // VERIFIED, for real this time (audit B13): the prefix must actually be
@@ -85,9 +88,9 @@ Deno.serve(async (req) => {
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
   if (deleteError) {
-    // Stable copy to the client (audit B14, this function's half): internal
-    // detail goes to the log, never to the UI.
-    console.error('delete-account failed', deleteError.message);
+    // Stable copy to the client (audit B14); .name only in the log — a
+    // wrapped Postgres detail can embed "Key (user_id)=(<uuid>)".
+    console.error('delete-account failed', deleteError.name ?? 'error');
     return json({ ok: false, error: "couldn't delete the account" }, 500);
   }
 

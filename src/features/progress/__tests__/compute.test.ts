@@ -25,19 +25,19 @@ afterAll(() => {
 });
 
 describe('streakDays', () => {
-  it('is 0 with no entries', () => {
+  it('EC-: is 0 with no entries', () => {
     expect(streakDays(undefined)).toBe(0);
     expect(streakDays([])).toBe(0);
   });
 
-  it('counts consecutive days ending today (literals, not derived)', () => {
+  it('EC-: counts consecutive days ending today (literals, not derived)', () => {
     expect(streakDays([mkEntry('2026-09-08')])).toBe(1);
     expect(
       streakDays([mkEntry('2026-09-08'), mkEntry('2026-09-07'), mkEntry('2026-09-06')])
     ).toBe(3);
   });
 
-  it('walks across the DST spring-forward day without skipping or repeating', () => {
+  it('EC14: walks across the DST spring-forward day without skipping or repeating', () => {
     expect(
       streakDays([
         mkEntry('2026-09-08'),
@@ -48,16 +48,16 @@ describe('streakDays', () => {
     ).toBe(4);
   });
 
-  it("an empty today doesn't break the streak (welcome-back rule)", () => {
+  it("EC-: an empty today doesn't break the streak (welcome-back rule)", () => {
     expect(streakDays([mkEntry('2026-09-07'), mkEntry('2026-09-06')])).toBe(2);
   });
 
-  it('a gap before yesterday ends the streak', () => {
+  it('EC-: a gap before yesterday ends the streak', () => {
     expect(streakDays([mkEntry('2026-09-06'), mkEntry('2026-09-05')])).toBe(0);
     expect(streakDays([mkEntry('2026-09-08'), mkEntry('2026-09-06')])).toBe(1);
   });
 
-  it('several entries on one day count once', () => {
+  it('EC-: several entries on one day count once', () => {
     expect(
       streakDays([mkEntry('2026-09-08'), mkEntry('2026-09-08'), mkEntry('2026-09-07')])
     ).toBe(2);
@@ -65,14 +65,14 @@ describe('streakDays', () => {
 });
 
 describe('entryDates', () => {
-  it('collects unique local dates', () => {
+  it('EC-: collects unique local dates', () => {
     const set = entryDates([mkEntry('2026-08-20'), mkEntry('2026-08-20'), mkEntry('2026-08-21')]);
     expect(set).toEqual(new Set(['2026-08-20', '2026-08-21']));
   });
 });
 
 describe('lastWeek', () => {
-  it('returns 7 DISTINCT ascending days ending today, across the DST day', () => {
+  it('EC-: returns 7 DISTINCT ascending days ending today, across the DST day', () => {
     const week = lastWeek();
     // Literal expectation: a DST duplicate/skip would break this exactly.
     expect(week.map((d) => d.date)).toEqual([
@@ -91,7 +91,7 @@ describe('lastWeek', () => {
 });
 
 describe('categoryDates', () => {
-  it('collects occurred_on dates for one category only', () => {
+  it('EC-: collects occurred_on dates for one category only', () => {
     const entries = [
       mkEntry('2026-08-22', [
         { category: 'workout', occurred_on: '2026-08-22' },

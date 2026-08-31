@@ -1,4 +1,13 @@
 -- Privacy cluster (SPEC.md §6 "Storage", §9.1; audit findings B2/B3).
+-- Run in the Supabase SQL editor (or `supabase db push` once linked) — and
+-- run BEFORE deploying the delete-account function, whose sweep now fails
+-- closed on a missing bucket. Post-apply check (policy DDL on
+-- storage.objects can 42501 on some projects):
+--   select policyname from pg_policies
+--     where schemaname = 'storage' and tablename = 'objects';
+-- Any pre-existing storage.objects policy for this bucket found there that
+-- is not "own audio" should be dropped by name — permissive policies
+-- OR-combine.
 --
 -- The private `audio` bucket and its ownership policy, created BEFORE any
 -- upload path ships (B3's fix direction: never let the first upload land in
@@ -49,5 +58,9 @@ create policy "own audio" on storage.objects
 -- — but a constraint beats a convention. All existing rows are null.
 do $$ begin
   alter table public.entries add constraint entries_audio_path_own
-    check (audio_path is null or audio_path like user_id::text || '/%');
+    check (
+      audio_path is null
+      or (audio_path like user_id::text || '/%'
+          and audio_path not like '%/%/%') -- agrees with the policy's depth rule
+    );
 exception when duplicate_object then null; end $$;

@@ -9,6 +9,7 @@ import { Screen } from '@/components/ui/Screen';
 import { useAuth, useIsAnonymous } from '@/features/auth/AuthProvider';
 import { signOut } from '@/features/auth/authApi';
 import { entriesKey } from '@/features/entries/queries';
+import { getOutboxItems } from '@/features/outbox/outboxStore';
 import { clearDemoData, seedDemoData } from '@/features/entries/seedDemoData';
 import { exportData } from '@/features/settings/exportData';
 import { usePreferences } from '@/features/settings/preferences';
@@ -80,7 +81,13 @@ export default function SettingsScreen() {
   };
 
   const confirmSignOut = () => {
-    Alert.alert(t('settings.signOut.title'), t('settings.signOut.message'), [
+    // Sign-out clears the queue (audit B4) — the warning must say so, same
+    // as the login path's (re-verify gate: symmetry of "words at stake").
+    const message =
+      getOutboxItems().length > 0
+        ? `${t('settings.signOut.message')}\n\n${t('auth.localEntriesWarning.pendingNotesSuffix')}`
+        : t('settings.signOut.message');
+    Alert.alert(t('settings.signOut.title'), message, [
       { text: t('settings.signOut.stay'), style: 'cancel' },
       {
         text: t('settings.signOut.confirm'),

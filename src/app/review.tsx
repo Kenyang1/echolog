@@ -334,6 +334,9 @@ export default function ReviewScreen() {
       capturedAt: pending.capturedAt,
       timezone: pending.timezone,
       audioUri: pending.audioUri,
+      // Words half of the identity assertion (re-verify gate) — the RPC
+      // refuses if the arriving session isn't who captured these words.
+      expectedUserId: pending.userId,
       logForYesterday,
     };
     try {

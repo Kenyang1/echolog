@@ -33,20 +33,20 @@ function mkPending(clientId: string): PendingEntry {
 afterEach(() => clearPendingEntry());
 
 describe('pendingEntry slot', () => {
-  it('starts empty and round-trips one entry', () => {
+  it('EC17: starts empty and round-trips one entry', () => {
     expect(getPendingEntry()).toBeNull();
     const entry = mkPending('a');
     setPendingEntry(entry);
     expect(getPendingEntry()).toBe(entry);
   });
 
-  it('is exactly 1-deep: a second write replaces the first (why callers must guard)', () => {
+  it('EC17: is exactly 1-deep: a second write replaces the first (why callers must guard)', () => {
     setPendingEntry(mkPending('first'));
     setPendingEntry(mkPending('second'));
     expect(getPendingEntry()?.clientId).toBe('second');
   });
 
-  it('clears to empty', () => {
+  it('EC17: clears to empty', () => {
     setPendingEntry(mkPending('a'));
     clearPendingEntry();
     expect(getPendingEntry()).toBeNull();

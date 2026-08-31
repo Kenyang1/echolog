@@ -3,6 +3,19 @@
 const mockMoved: string[] = [];
 const mockDeleted: string[] = [];
 
+// Importing the REAL sweep pattern pulls in the outbox store's dependency
+// chain — mock its storage/auth edges.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
+);
+jest.mock('@/lib/supabase', () => ({
+  isSupabaseConfigured: true,
+  supabase: {
+    auth: { getSession: jest.fn(async () => ({ data: { session: null } })) },
+  },
+}));
+
 jest.mock('expo-file-system', () => {
   class MockFile {
     uri: string;
@@ -23,6 +36,8 @@ jest.mock('expo-file-system', () => {
 });
 
 // eslint-disable-next-line import/first
+import { OUTBOX_AUDIO_PATTERN } from '@/features/outbox/outboxStore';
+// eslint-disable-next-line import/first
 import { discardRecording, stashKeptTake } from '@/features/recording/audioFiles';
 
 beforeEach(() => {
@@ -31,7 +46,7 @@ beforeEach(() => {
 });
 
 describe('discardRecording (audit B1)', () => {
-  it('deletes and never throws — even on a locked file', () => {
+  it('EC-: deletes and never throws — even on a locked file', () => {
     discardRecording('file:///cache/take.m4a');
     expect(mockDeleted).toEqual(['file:///cache/take.m4a']);
     expect(() => discardRecording('file:///cache/undeletable.m4a')).not.toThrow();
@@ -39,16 +54,16 @@ describe('discardRecording (audit B1)', () => {
 });
 
 describe('stashKeptTake (privacy gate: cache orphans)', () => {
-  it("moves the take into the sweep's ob-* namespace under the document dir", () => {
+  it("EC-: moves the take into the sweep's ob-* namespace under the document dir", () => {
     const stashed = stashKeptTake('file:///cache/take.m4a');
     expect(stashed).toMatch(/^file:\/\/\/doc\/ob-keep-.*\.m4a$/);
     expect(mockMoved).toHaveLength(1);
-    // The name must match sweepOrphanAudio's /\/ob-[^/]+\.m4a$/ so an
-    // app-killed-on-Review orphan is reclaimed next launch.
-    expect(/\/ob-[^/]+\.m4a$/.test(stashed)).toBe(true);
+    // The REAL sweep pattern (imported, not retyped — qa gate): renaming
+    // either side must fail this test.
+    expect(OUTBOX_AUDIO_PATTERN.test(stashed)).toBe(true);
   });
 
-  it('falls back to the original uri when the move fails', () => {
+  it('EC-: falls back to the original uri when the move fails', () => {
     expect(stashKeptTake('file:///cache/unmovable.m4a')).toBe('file:///cache/unmovable.m4a');
   });
 });

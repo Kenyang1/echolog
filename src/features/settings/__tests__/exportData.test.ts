@@ -81,27 +81,29 @@ beforeEach(() => {
 });
 
 describe('exportData (EC- / SPEC §9.6)', () => {
-  it('includes the profile row and format_version 2 — "all of it" (W10)', async () => {
+  it('EC-: includes the profile row and format_version 2 — "all of it" (W10)', async () => {
     await exportData();
     const payload = JSON.parse(mockWritten[0]);
     expect(payload.format_version).toBe(2);
     expect(payload.profile).toEqual({ id: 'user-1', keep_audio: true });
     expect(payload.entries).toEqual([{ id: 'e1' }]);
+    expect(payload.logs).toEqual([{ id: 'l1' }]);
+    expect(payload.reflections).toEqual([{ id: 'r1' }]);
     expect(payload.account.id).toBe('user-1');
   });
 
-  it('deletes the file after a completed share (W10)', async () => {
+  it('EC-: deletes the file after a completed share (W10)', async () => {
     await exportData();
     expect(mockDeleted.some((uri) => /echolog-export-.*\.json$/.test(uri))).toBe(true);
   });
 
-  it('deletes the file even when the share throws', async () => {
+  it('EC-: deletes the file even when the share throws', async () => {
     mockShare.mockRejectedValue(new Error('cancelled weirdly'));
     await expect(exportData()).rejects.toThrow();
     expect(mockDeleted.some((uri) => /echolog-export-.*\.json$/.test(uri))).toBe(true);
   });
 
-  it('deletes the file when sharing is unavailable', async () => {
+  it('EC-: deletes the file when sharing is unavailable', async () => {
     mockIsAvailable.mockResolvedValue(false);
     await expect(exportData()).rejects.toThrow();
     expect(mockDeleted.some((uri) => /echolog-export-.*\.json$/.test(uri))).toBe(true);
@@ -109,7 +111,7 @@ describe('exportData (EC- / SPEC §9.6)', () => {
 });
 
 describe('deleteExportFiles (audit B5)', () => {
-  it('deletes matching exports and ONLY matching exports', () => {
+  it('EC-: deletes matching exports and ONLY matching exports', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { File } = require('expo-file-system');
     mockDirListing.push(new File('file:///doc/echolog-export-2026-08-23.json'));
@@ -123,7 +125,7 @@ describe('deleteExportFiles (audit B5)', () => {
     ]);
   });
 
-  it('is a no-op when the listing fails', () => {
+  it('EC-: is a no-op when the listing fails', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { Directory } = require('expo-file-system');
     jest.spyOn(Directory.prototype, 'list').mockImplementation(() => {

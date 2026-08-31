@@ -32,12 +32,12 @@ const validEntry = {
 };
 
 describe('parsedEntrySchema', () => {
-  it('accepts a well-formed entry', () => {
+  it('EC-: accepts a well-formed entry', () => {
     const result = parsedEntrySchema.safeParse(validEntry);
     expect(result.success).toBe(true);
   });
 
-  it('rounds fractional mood and duration instead of rejecting', () => {
+  it('EC-: rounds fractional mood and duration instead of rejecting', () => {
     const parsed = parsedEntrySchema.parse({
       ...validEntry,
       mood_score: 3.6,
@@ -47,13 +47,13 @@ describe('parsedEntrySchema', () => {
     expect(parsed.logs[0].duration_min).toBe(30);
   });
 
-  it('rejects out-of-range mood scores (server clamps; client refuses — W29 contract)', () => {
+  it('EC-: rejects out-of-range mood scores (server clamps; client refuses — W29 contract)', () => {
     expect(parsedEntrySchema.safeParse({ ...validEntry, mood_score: 0 }).success).toBe(false);
     expect(parsedEntrySchema.safeParse({ ...validEntry, mood_score: 6 }).success).toBe(false);
     expect(parsedEntrySchema.safeParse({ ...validEntry, mood_score: null }).success).toBe(true);
   });
 
-  it('defaults missing details, mood_labels, and reflection', () => {
+  it('EC-: defaults missing details, mood_labels, and reflection', () => {
     const { details: _d, ...logWithoutDetails } = validLog;
     const {
       mood_labels: _m,
@@ -66,7 +66,7 @@ describe('parsedEntrySchema', () => {
     expect(parsed.reflection).toBe('');
   });
 
-  it('rejects malformed and impossible dates and unknown categories', () => {
+  it('EC-: rejects malformed and impossible dates and unknown categories', () => {
     expect(
       parsedEntrySchema.safeParse({
         ...validEntry,
@@ -94,7 +94,7 @@ describe('parsedEntrySchema', () => {
     ).toBe(false);
   });
 
-  it('clamps confidence into 0..1 instead of discarding a good parse (audit W29)', () => {
+  it('EC-: clamps confidence into 0..1 instead of discarding a good parse (audit W29)', () => {
     const over = parsedEntrySchema.parse({
       ...validEntry,
       logs: [{ ...validLog, confidence: 1.2 }],
@@ -107,7 +107,7 @@ describe('parsedEntrySchema', () => {
     expect(under.logs[0].confidence).toBe(0);
   });
 
-  it('clamps mood_labels to the contract maximum of 3 (audit W29)', () => {
+  it('EC-: clamps mood_labels to the contract maximum of 3 (audit W29)', () => {
     const parsed = parsedEntrySchema.parse({
       ...validEntry,
       mood_labels: ['a', 'b', 'c', 'd', 'e'],
@@ -127,7 +127,7 @@ describe('parsedEntrySchema', () => {
     expect(parsed.reflection).toBe('');
   });
 
-  it('accepts a spoken-correction parse: the final value wins (EC5 contract fixture)', () => {
+  it('EC5 schema-side fixture only — parser correction behavior is NOT asserted here', () => {
     // "drank 3 glasses — actually 4" → the model must emit 4 (prompt rule 3).
     // The live model isn't jest-reachable; this pins the schema side of the
     // golden fixture so the expected shape is executable (qa gate).
@@ -138,7 +138,7 @@ describe('parsedEntrySchema', () => {
     expect(parsed.logs[0].value).toBe(4);
   });
 
-  it('accepts a relative-date parse: "yesterday" resolved to a calendar day (EC6 contract fixture)', () => {
+  it('EC6 schema-side fixture only — parser date resolution is NOT asserted here', () => {
     // "yesterday's workout" with local context 2026-08-23 → occurred_on
     // 2026-08-22 (prompt rule 2). Same caveat as EC5: schema side only.
     const parsed = parsedEntrySchema.parse({
@@ -162,12 +162,12 @@ describe('parsedEntrySchema', () => {
 });
 
 describe('response schemas', () => {
-  it('transcribe: accepts ok payloads, rejects ok:false', () => {
+  it('EC-: transcribe: accepts ok payloads, rejects ok:false', () => {
     expect(transcribeResponseSchema.safeParse({ ok: true, transcript: 'hi' }).success).toBe(true);
     expect(transcribeResponseSchema.safeParse({ ok: false, transcript: 'hi' }).success).toBe(false);
   });
 
-  it('parse: requires model and latency alongside the entry', () => {
+  it('EC-: parse: requires model and latency alongside the entry', () => {
     expect(
       parseResponseSchema.safeParse({
         ok: true,
@@ -179,7 +179,7 @@ describe('response schemas', () => {
     expect(parseResponseSchema.safeParse({ ok: true, parsed: validEntry }).success).toBe(false);
   });
 
-  it('fallback: the 502 degrade shape keeps the words', () => {
+  it('EC-: fallback: the 502 degrade shape keeps the words', () => {
     const result = parseFallbackSchema.safeParse({
       ok: false,
       error: 'model unavailable',
@@ -190,7 +190,7 @@ describe('response schemas', () => {
 });
 
 describe('journalOnlyEntry', () => {
-  it('wraps raw text with no logs, no mood, no reflection', () => {
+  it('EC-: wraps raw text with no logs, no mood, no reflection', () => {
     const entry = journalOnlyEntry('just the words');
     expect(entry.polished_text).toBe('just the words');
     expect(entry.logs).toEqual([]);

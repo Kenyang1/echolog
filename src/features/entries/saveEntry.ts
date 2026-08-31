@@ -102,7 +102,13 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
   }
 
   const { data, error } = await supabase.rpc('save_entry', buildSaveEntryArgs(input));
-  if (error) throw new Error(error.message);
+  if (error) {
+    // The RPC's identity assertion fires when a sign-out raced this save —
+    // surface it as the session problem it is, not raw SQL text.
+    throw new Error(
+      /identity mismatch/i.test(error.message) ? t('errors.noSession') : error.message
+    );
+  }
   const row = data as { id?: unknown; inserted?: unknown } | null;
   if (!row || typeof row.id !== 'string' || row.id.length === 0) {
     throw new Error(t('errors.incompleteSave'));

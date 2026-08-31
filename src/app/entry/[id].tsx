@@ -79,7 +79,10 @@ export default function EntryDetailScreen() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioLoading, setAudioLoading] = useState(false);
   const [audioError, setAudioError] = useState(false);
-  const player = useAudioPlayer(audioUrl ?? undefined);
+  // keepAudioSessionActive closes expo-audio's 100ms deactivate-on-pause
+  // race against the recorder (SDK 54 gate) — the two surfaces share one
+  // global audio session.
+  const player = useAudioPlayer(audioUrl ?? undefined, { keepAudioSessionActive: true });
   const playerStatus = useAudioPlayerStatus(player);
   const autoPlayedRef = useRef(false);
   useEffect(() => {
@@ -88,6 +91,9 @@ export default function EntryDetailScreen() {
     // silently drops the rate request on an unbuffered remote URL (SDK 54
     // gate BLOCK). And set the audio mode first — without playsInSilentMode
     // a muted iPhone plays silence while the UI shows "pause" (gate BLOCK).
+    // NOTE: setAudioModeAsync REPLACES the whole native session config;
+    // useRecorder re-sets its own mode on every start(), which is what keeps
+    // these two surfaces from fighting (documented both ends).
     if (!audioUrl || !playerStatus.isLoaded || autoPlayedRef.current) return;
     autoPlayedRef.current = true;
     void (async () => {
@@ -100,9 +106,26 @@ export default function EntryDetailScreen() {
     })();
   }, [audioUrl, playerStatus.isLoaded, player]);
 
+  // A failed or expired signed URL emits NO status event on iOS (the
+  // publisher only fires on ready) — without a timeout the row would show
+  // "play" and no-op forever (SDK 54 gate). 12s covers slow links.
+  useEffect(() => {
+    if (!audioUrl || playerStatus.isLoaded) return;
+    const timer = setTimeout(() => {
+      setAudioError(true);
+      setAudioUrl(null);
+      autoPlayedRef.current = false;
+    }, 12_000);
+    return () => clearTimeout(timer);
+  }, [audioUrl, playerStatus.isLoaded]);
+
+  const audioFetchedAtRef = useRef(0);
   const toggleRecording = async () => {
     if (!entry?.audio_path || audioLoading) return;
-    if (audioUrl) {
+    // A signed URL lives 300s — resuming after a long pause must re-sign,
+    // not replay a dead URL with no error surface (re-verify gate).
+    const urlFresh = Date.now() - audioFetchedAtRef.current < 240_000;
+    if (audioUrl && urlFresh) {
       if (playerStatus.playing) {
         player.pause();
       } else {
@@ -110,6 +133,16 @@ export default function EntryDetailScreen() {
           await setAudioModeAsync({ playsInSilentMode: true });
         } catch {
           // best-effort
+        }
+        // A finished item parks at the end and play() is a no-op there
+        // (SDK 54 gate BLOCK): rewind first or the button dies after one
+        // listen.
+        if (playerStatus.didJustFinish || playerStatus.currentTime >= playerStatus.duration) {
+          try {
+            await player.seekTo(0);
+          } catch {
+            // seek is best-effort; play below still covers the common case
+          }
         }
         player.play();
       }
@@ -124,6 +157,8 @@ export default function EntryDetailScreen() {
         .from('audio')
         .createSignedUrl(entry.audio_path, 300);
       if (error || !data?.signedUrl) throw new Error(error?.message);
+      audioFetchedAtRef.current = Date.now();
+      autoPlayedRef.current = false; // a refreshed source autoplays again
       setAudioUrl(data.signedUrl);
     } catch {
       setAudioError(true);

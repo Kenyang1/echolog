@@ -8,6 +8,11 @@ export type PendingEntry = {
    *  capture is created and stable across retries. Outbox-sourced reviews
    *  reuse the outbox item id, so even a kill-and-resurrect re-save dedupes. */
   clientId: string;
+  /** The identity these words were captured under (re-verify gate): threaded
+   *  to the save's expected_user_id assertion so a sign-out while Review is
+   *  open can't write the previous user's transcript into the next account.
+   *  Undefined on legacy paths → the assertion is skipped, as before. */
+  userId?: string;
   transcript: string;
   parsed: ParsedEntry;
   model: string;

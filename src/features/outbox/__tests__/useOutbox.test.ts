@@ -118,7 +118,7 @@ afterEach(() => {
 });
 
 describe('happy path', () => {
-  it('transcribes, deletes the audio once the transcript is safe, parses to ready', async () => {
+  it('EC10: transcribes, deletes the audio once the transcript is safe, parses to ready', async () => {
     api.transcribeAudio.mockResolvedValue('spoken words');
     api.parseTranscript.mockResolvedValue({ parsed: PARSED, model: 'm', latencyMs: 5 });
     await store.enqueueVoice('file:///cache/a.m4a', 5_000, 1);
@@ -149,7 +149,7 @@ describe('happy path', () => {
 });
 
 describe('empty transcript is retryable (B9)', () => {
-  it('keeps the audio, takes one strike, schedules a backoff — never deletes', async () => {
+  it('EC10: keeps the audio, takes one strike, schedules a backoff — never deletes', async () => {
     api.transcribeAudio.mockResolvedValue('   ');
     await store.enqueueVoice('file:///cache/a.m4a', 5_000, 1);
     await outbox.drainOutbox();
@@ -163,7 +163,7 @@ describe('empty transcript is retryable (B9)', () => {
 });
 
 describe('backoff (reliability gate)', () => {
-  it('an event burst cannot burn strikes — the item waits out its delay', async () => {
+  it('EC10: an event burst cannot burn strikes — the item waits out its delay', async () => {
     api.transcribeAudio.mockRejectedValue(new Error('server 500'));
     await store.enqueueVoice('file:///cache/a.m4a', 5_000, 1);
     await outbox.drainOutbox(); // strike 1 → nextAttemptAt = +30s
@@ -179,7 +179,7 @@ describe('backoff (reliability gate)', () => {
 });
 
 describe('three strikes → stuck (B23)', () => {
-  it('parks an untranscribable voice item visibly, audio intact', async () => {
+  it('EC10: parks an untranscribable voice item visibly, audio intact', async () => {
     api.transcribeAudio.mockRejectedValue(new Error('server 500'));
     await store.enqueueVoice('file:///cache/a.m4a', 5_000, 1);
     for (let i = 0; i < 3; i++) {
@@ -195,7 +195,7 @@ describe('three strikes → stuck (B23)', () => {
 });
 
 describe('network failures take no strike (W24)', () => {
-  it('leaves the item untouched and stops the pass', async () => {
+  it('EC10: leaves the item untouched and stops the pass', async () => {
     api.transcribeAudio.mockRejectedValue(networkError());
     await store.enqueueVoice('file:///cache/a.m4a', 5_000, 1);
     await outbox.drainOutbox();
@@ -207,7 +207,7 @@ describe('network failures take no strike (W24)', () => {
 });
 
 describe('stale-snapshot regression (reliability gate BLOCK)', () => {
-  it('a transcript persisted mid-pass degrades to a reviewable draft, never to stuck', async () => {
+  it('EC10: a transcript persisted mid-pass degrades to a reviewable draft, never to stuck', async () => {
     api.transcribeAudio.mockResolvedValue('recovered words');
     api.parseTranscript.mockRejectedValue(new Error('parse 500'));
     await store.enqueueVoice('file:///cache/a.m4a', 5_000, 1);
@@ -224,7 +224,7 @@ describe('stale-snapshot regression (reliability gate BLOCK)', () => {
 });
 
 describe('re-entrancy (EC17)', () => {
-  it('a second drain during the first is a no-op', async () => {
+  it('EC10: a second drain during the first is a no-op', async () => {
     let release!: (v: string) => void;
     api.transcribeAudio.mockReturnValue(new Promise<string>((r) => (release = r)));
     api.parseTranscript.mockResolvedValue({ parsed: PARSED, model: 'm', latencyMs: 5 });
@@ -238,7 +238,7 @@ describe('re-entrancy (EC17)', () => {
 });
 
 describe('confirmed payloads (W25 + B4)', () => {
-  it('saves verbatim (owner-stamped), removes the item, and reports the save', async () => {
+  it('EC10: saves verbatim (owner-stamped), removes the item, and reports the save', async () => {
     const onEntrySaved = jest.fn();
     await store.enqueueConfirmed(CONFIRMED_PAYLOAD);
     await outbox.drainOutbox({ onEntrySaved });
@@ -250,7 +250,7 @@ describe('confirmed payloads (W25 + B4)', () => {
     expect(store.getOutboxItems()).toHaveLength(0);
   });
 
-  it("NEVER writes another identity's leftovers — removed, never saved", async () => {
+  it("EC10: NEVER writes another identity's leftovers — removed, never saved", async () => {
     await store.enqueueConfirmed(CONFIRMED_PAYLOAD); // enqueued as user-1
     getSessionMock.mockResolvedValue({ data: { session: { user: { id: 'user-2' } } } });
     await outbox.drainOutbox();
@@ -260,7 +260,7 @@ describe('confirmed payloads (W25 + B4)', () => {
     expect(store.getOutboxItems()).toHaveLength(0);
   });
 
-  it('a MID-DRAIN sign-out cannot leak the payload into the next account (re-verify gate)', async () => {
+  it('EC10: a MID-DRAIN sign-out cannot leak the payload into the next account (re-verify gate)', async () => {
     // First item blocks on a slow upload; the identity switch lands DURING
     // that await — deterministically after the top-of-pass session check has
     // already read user-1 — and the loop's stale snapshot then reaches the
@@ -287,7 +287,7 @@ describe('confirmed payloads (W25 + B4)', () => {
     expect(confirmed?.status).toBe('pending'); // skipped, no strike, no removal mid-race
   });
 
-  it('waits (no strike) when there is no session at all', async () => {
+  it('EC10: waits (no strike) when there is no session at all', async () => {
     await store.enqueueConfirmed(CONFIRMED_PAYLOAD);
     getSessionMock.mockResolvedValue({ data: { session: null } });
     await outbox.drainOutbox();
@@ -297,7 +297,7 @@ describe('confirmed payloads (W25 + B4)', () => {
 });
 
 describe('clock-skew sanitation (re-verify gate)', () => {
-  it('treats an absurdly future nextAttemptAt as due now, not as a decades-long park', async () => {
+  it('EC10: treats an absurdly future nextAttemptAt as due now, not as a decades-long park', async () => {
     api.transcribeAudio.mockResolvedValue('words');
     api.parseTranscript.mockResolvedValue({ parsed: PARSED, model: 'm', latencyMs: 5 });
     await store.enqueueVoice('file:///cache/a.m4a', 5_000, 1);

@@ -41,6 +41,7 @@ import { useRecorder, type RecordingResult } from '@/features/recording/useRecor
 import { TypeOverlay } from '@/features/typing/TypeOverlay';
 import { eyebrowDate, getDeviceTimezone } from '@/lib/dates';
 import { newClientId } from '@/lib/ids';
+import { supabase } from '@/lib/supabase';
 import { tick } from '@/lib/haptics';
 import { t } from '@/locales/i18n';
 import { colors, controls, fonts, radii, shadows, spacing, type } from '@/theme/tokens';
@@ -53,6 +54,7 @@ function pendingFromSavePayload(item: OutboxItem): PendingEntry | null {
   if (!p) return null;
   return {
     clientId: p.clientId,
+    userId: p.expectedUserId,
     transcript: p.transcript,
     parsed: {
       is_loggable: true,
@@ -178,6 +180,12 @@ export default function TalkScreen() {
     ) => {
       const timezone = getDeviceTimezone();
       const { parsed, model, latencyMs } = await parseTranscript(transcript, capturedAt, timezone);
+      // Capture identity for the save's expected_user_id assertion
+      // (re-verify gate): a sign-out while Review sits open must not write
+      // these words into the next account.
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (getPendingEntry()) {
         // 1-deep rule (SPEC edge case 17): never overwrite an in-flight
         // capture. Throwing routes these words into the caller's recovery
@@ -186,6 +194,7 @@ export default function TalkScreen() {
       }
       setPendingEntry({
         clientId: newClientId(), // idempotency key for the eventual save (B6)
+        userId: session?.user.id,
         transcript,
         parsed,
         model,
@@ -536,6 +545,7 @@ export default function TalkScreen() {
       // The outbox id doubles as the idempotency key (B6): it survives an
       // app kill, so a resurrected item's re-save dedupes server-side.
       clientId: item.id,
+      userId: item.userId,
       transcript: item.transcript ?? item.text ?? '',
       parsed: item.parsed,
       model: item.model ?? 'outbox',

@@ -40,11 +40,16 @@ export async function retainAudio(
       upsert: true, // idempotent retry: same capture → same path
     });
     if (error) return;
-    const { error: stampError, count } = await supabase
+    // Rows-returned, not a count header (re-verify gate): an un-selected
+    // 204 PATCH may omit content-range, and a null count here would delete
+    // the object we just stamped — silently breaking keep_audio for every
+    // user. .select() makes the outcome unambiguous.
+    const { data: stamped, error: stampError } = await supabase
       .from('entries')
-      .update({ audio_path: path }, { count: 'exact' })
-      .eq('id', entryId);
-    if (stampError || !count) {
+      .update({ audio_path: path })
+      .eq('id', entryId)
+      .select('id');
+    if (stampError || !stamped || stamped.length === 0) {
       // The row refused the stamp — deleted mid-upload, or an identity
       // boundary. An unreferenced object must not linger (privacy gate).
       await supabase.storage
