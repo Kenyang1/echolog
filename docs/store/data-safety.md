@@ -33,8 +33,10 @@ cost a review week.
 | Processor | What crosses | When | Evidence |
 |---|---|---|---|
 | OpenAI (speech-to-text) | Raw audio bytes + constant filename | Every voice entry (incl. the ephemeral default path) | `transcribe/index.ts` |
-| Anthropic (parsing/reflection) | Transcript + local datetime + timezone — **no id, email, or name** (test-pinned) | Every entry parse; weekly reflection sends aggregates only | `parse-entry/index.ts`, `api.test.ts` exact-keys |
+| Anthropic — entry parse | Transcript + local datetime + timezone — **no id, email, or name** (test-pinned) | Every entry parse | `parse-entry/index.ts`, `api.test.ts` exact-keys |
+| Anthropic — weekly reflection | Aggregate counts + mood scores by weekday — **never journal text or transcripts** | Once per generated reflection | `weekly-reflection/index.ts` |
 | Supabase | All stored data (database, auth, private storage) | Always | — |
+| Google / Apple (sign-in only) | OAuth identity assertion for users who choose them | At sign-in | `oauth.ts` |
 
 Apple note: default-path audio may qualify for the real-time-processing
 exception, but the safe declaration is **Audio Data: collected (opt-in),
@@ -46,9 +48,14 @@ policy regardless (release-readiness gate).
 13+ (SPEC §9.9). Answer "sensitive themes" questions with the crisis-content
 path in mind (SPEC §9.8: static support banner, no AI commentary).
 
-## Console checklist (owner)
+## Console checklist (owner, ordered)
 
-- [ ] App Store Connect → App Privacy: enter the table above
-- [ ] Play Console → Data safety: same, plus "data encrypted in transit" and "deletion available"
-- [ ] Both stores: privacy policy URL (see `privacy-policy-draft.md` — must be hosted first; Play blocks every track without it)
+- [ ] `npx eas-cli login` → `npx eas init` (writes `extra.eas.projectId`/`owner` — blocks every build)
+- [ ] `eas env:create` for `EXPO_PUBLIC_SUPABASE_URL` + `EXPO_PUBLIC_SUPABASE_ANON_KEY` in the **production**, **preview**, and **development** environments — the profiles reference them (`eas.json`); without these the binary boots "not configured" (release gate BLOCK)
+- [ ] `eas device:create` — register test-device UDIDs before the first internal-distribution iOS build
 - [ ] Supabase → Auth → Apple provider: add `com.echolog.app` alongside `host.exp.Exponent` (audit W40)
+- [ ] App Store Connect → App Privacy: enter the table above; confirm the export-compliance answer (`ITSAppUsesNonExemptEncryption=false`) against the questionnaire given `aes-js` at-rest session encryption
+- [ ] Play Console → Data safety: same, plus "encrypted in transit" and "deletion available", **plus the web account-deletion-request URL** (Play requires one for apps with account creation; in-app deletion alone satisfies only Apple — release gate BLOCK)
+- [ ] Both stores: privacy policy URL (see `privacy-policy-draft.md` — host first; Play blocks every track without it)
+- [ ] `submit.production` in `eas.json`: fill `ios.ascAppId`/`appleTeamId` + `android.serviceAccountKeyPath`/`track`, or accept interactive submits
+- [ ] Screenshots, preview video, ASO pass (SPEC §11 Phase 3 item 2)

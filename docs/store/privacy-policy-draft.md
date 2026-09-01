@@ -1,8 +1,12 @@
 # EchoLog privacy policy — DRAFT
 
 > **Status: draft for owner review.** Not yet published. Before submission:
-> (1) review as the legal owner, (2) fill in the contact email, (3) host at a
-> stable URL (GitHub Pages works) and paste that URL into both store consoles.
+> (1) review as the legal owner and add the legal entity name + contact
+> email below, (2) host at a stable public URL (GitHub Pages works) and
+> paste that URL into both store consoles, (3) **delete this entire
+> blockquote** — it is scaffolding, not policy. Play additionally requires a
+> web page where account deletion can be REQUESTED from outside the app —
+> the same host can serve it.
 > Every claim below is traced to shipped code at `main` ≥ `5a19522`; if the
 > code changes, this document must change in the same PR.
 
@@ -32,14 +36,22 @@ crash reports, and we do not track you across apps.
 
 ## Who processes it
 
-Three services process data on our behalf, and no more than each needs:
+These services process data on our behalf, and no more than each needs:
 
 - **OpenAI** transcribes your recordings (it receives the audio; we send no
-  name, email, or account id with it).
-- **Anthropic (Claude)** turns the transcript into logs and a journal draft
-  (it receives the transcript, the local date/time, and your timezone —
-  nothing that identifies you).
+  name, email, or account id with it). Like most transcription providers,
+  OpenAI may retain API inputs briefly for abuse monitoring under its own
+  API terms; it may not use them to train models or for advertising.
+- **Anthropic (Claude)** turns your transcript into logs and a journal draft
+  (it receives the transcript, the local date/time, and your timezone). Once
+  a week, it also turns your habit and mood numbers into one short
+  reflection — that call sends only counts and mood scores by day, never
+  your journal text or transcript. Nothing sent to Anthropic includes your
+  name, email, or account id.
 - **Supabase** hosts the database, authentication, and private audio storage.
+- **Google** and **Apple**, only if you choose them to sign in — they act as
+  your identity provider for that sign-in and receive nothing from your
+  journal.
 
 None of them may use your data for advertising. We never sell data.
 
@@ -61,7 +73,9 @@ just in a prompt.
 
 ## Age
 
-EchoLog is for people 13 and older.
+EchoLog is for people 13 and older. It is not directed at children, and we
+do not knowingly collect data from anyone under 13; if we learn we have, we
+delete it.
 
 ## Changes
 
@@ -70,4 +84,4 @@ links to the new version.
 
 ## Contact
 
-_[owner: add a contact email before publishing]_
+_[owner: add the legal entity name and a contact email before publishing]_
