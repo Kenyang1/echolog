@@ -3,7 +3,7 @@
     "languageTag": "en-US"
   },
   "app": {
-    "name": "echolog"
+    "name": "EchoLog"
   },
   "native": {
     "microphonePermission": "EchoLog uses the microphone so you can speak your log. Audio is transcribed, then deleted unless you choose to keep it."

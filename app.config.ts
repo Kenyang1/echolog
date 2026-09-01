@@ -14,7 +14,18 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: 'com.echolog.app',
     icon: './assets/images/icon.png',
+    infoPlist: {
+      // Export compliance (audit W41): the app uses only standard, exempt
+      // encryption — HTTPS in transit and AES for the user's own data at
+      // rest (largeSecureStore). Without this key every TestFlight upload
+      // stalls on the App Store Connect questionnaire. This is the owner's
+      // legal determination, recorded here per the release-readiness gate.
+      ITSAppUsesNonExemptEncryption: false,
+    },
   },
+  // NOTE (audit B16): `extra.eas.projectId` and `owner` are written by
+  // `npx eas init` after `npx eas-cli login` — the one step only the
+  // account owner can perform. Builds cannot start until it runs.
   android: {
     package: 'com.echolog.app',
     adaptiveIcon: {
