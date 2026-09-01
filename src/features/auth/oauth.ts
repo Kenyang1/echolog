@@ -89,10 +89,10 @@ export async function appleAuth(): Promise<void> {
   let credential: AppleAuthentication.AppleAuthenticationCredential;
   try {
     credential = await AppleAuthentication.signInAsync({
-      requestedScopes: [
-        AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
-        AppleAuthentication.AppleAuthenticationScope.EMAIL,
-      ],
+      // EMAIL only (release gate, App Review 5.1.1(i) data minimization):
+      // we pass just the identityToken to Supabase, so requesting FULL_NAME
+      // would show a scope in the sign-in sheet that the app then discards.
+      requestedScopes: [AppleAuthentication.AppleAuthenticationScope.EMAIL],
     });
   } catch (e) {
     if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') throw new OAuthCanceled();
