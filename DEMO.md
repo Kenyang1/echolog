@@ -1,6 +1,6 @@
 # EchoLog — Phase 1 Demo Script (~90 seconds)
 
-Setup (before anyone is watching): `npx expo start --tunnel`, open in Expo Go,
+Setup (before anyone is watching): `npx expo start --tunnel --go`, open in Expo Go,
 Settings → **seed demo data** (dev-only) so Timeline and Progress look lived-in.
 Kill and reopen the app so it cold-opens on the Talk screen.
 
