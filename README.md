@@ -63,8 +63,11 @@ Voice-first habit, mood, and journal tracker. Speak → transcribe → understan
 6. **Run**
 
    ```sh
-   npx expo start
+   npx expo start --go
    ```
+
+   (`--go` keeps the QR pointed at Expo Go — with `expo-dev-client` installed,
+   bare `expo start` targets a dev build that doesn't exist yet.)
 
    Scan the QR code with Expo Go (iOS/Android). The status chip on the Talk
    screen should read **connected** — that means an anonymous session exists

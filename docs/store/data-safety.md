@@ -50,8 +50,10 @@ path in mind (SPEC §9.8: static support banner, no AI commentary).
 
 ## Console checklist (owner, ordered)
 
+- [ ] Apple Developer Program + Play Console **enrollment** — longest lead time, start first; the device-registration, App Privacy, and Data safety steps below all presuppose membership (audit 2026-09-03 NB6)
+- [ ] Apply `supabase/migrations/0003_reliability.sql` **and** `0004_audio_bucket.sql` to the live project (SQL editor / `supabase db push`), then `supabase functions deploy delete-account` — saves and verified deletion hard-depend on them, and `delete-account` **fails closed** on a missing bucket, so an unmigrated project breaks the store-required deletion path (audit 2026-09-03 NB3). Independent of the EAS steps; do it any time before the first reviewed build
 - [ ] `npx eas-cli login` → `npx eas init` (writes `extra.eas.projectId`/`owner` — blocks every build)
-- [ ] `eas env:create` for `EXPO_PUBLIC_SUPABASE_URL` + `EXPO_PUBLIC_SUPABASE_ANON_KEY` in the **production**, **preview**, and **development** environments — the profiles reference them (`eas.json`); without these the binary boots "not configured" (release gate BLOCK)
+- [ ] `eas env:set` (`env:create` on CLIs older than 21) for `EXPO_PUBLIC_SUPABASE_URL` + `EXPO_PUBLIC_SUPABASE_ANON_KEY` in the **production**, **preview**, and **development** environments — the profiles reference them (`eas.json`); without these the binary boots "not configured" (release gate BLOCK). Set **visibility to plain-text or sensitive — never "secret"**, per Expo's own guidance for `EXPO_PUBLIC_*` vars: secret values still reach EAS Build jobs, but are unreadable to EAS CLI during config resolution, can't be pulled for local dev (`eas env:pull`), and can't be bundled by `eas update` — wrong visibility resurfaces later as mystery "not configured" behavior on exactly those paths (audit 2026-09-03 NW4)
 - [ ] `eas device:create` — register test-device UDIDs before the first internal-distribution iOS build
 - [ ] Supabase → Auth → Apple provider: add `com.echolog.app` alongside `host.exp.Exponent` (audit W40)
 - [ ] App Store Connect → App Privacy: enter the table above; confirm the export-compliance answer (`ITSAppUsesNonExemptEncryption=false`) against the questionnaire given `aes-js` at-rest session encryption
