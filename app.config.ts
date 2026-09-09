@@ -23,9 +23,14 @@ const config: ExpoConfig = {
       ITSAppUsesNonExemptEncryption: false,
     },
   },
-  // NOTE (audit B16): `extra.eas.projectId` and `owner` are written by
-  // `npx eas init` after `npx eas-cli login` — the one step only the
-  // account owner can perform. Builds cannot start until it runs.
+  // Links this repo to the EAS project that builds it (@kenyang1/echolog,
+  // created by `npx eas-cli init` on 2026-09-05 — closes audit NB1). The CLI
+  // cannot write into a dynamic config, so the values live here by hand; the
+  // projectId is an identifier, not a secret.
+  owner: 'kenyang1',
+  extra: {
+    eas: { projectId: 'c8c0f8a2-323f-4cca-ad2f-bde767c2e4d0' },
+  },
   android: {
     package: 'com.echolog.app',
     adaptiveIcon: {
