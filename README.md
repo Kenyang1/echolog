@@ -1,8 +1,34 @@
-# EchoLog
+<p align="center"><img src="assets/images/src/echo-mark.svg" width="104" alt="Echo, the EchoLog mascot"></p>
 
-Voice-first habit, mood, and journal tracker. Speak → transcribe → understand → confirm → save. Full product spec and 3-week plan: [SPEC.md](./SPEC.md).
+<h1 align="center">EchoLog</h1>
 
-**Stack:** Expo (SDK 54 — pinned to match the Expo Go app on our test devices) · TypeScript · Expo Router · Supabase · Claude API
+<p align="center"><strong>A journal that starts with your voice.</strong></p>
+
+EchoLog is a mobile journal for moods, habits, and the details you might forget by tomorrow. I built it around a simple idea: talking about your day should be enough to get started. Echo listens, then you decide what belongs in the journal.
+
+## Take a quick tour
+
+| Talk | Review | Timeline |
+| --- | --- | --- |
+| <img src="output/mockups/04-talk-home.png" alt="Talk screen design with Echo" width="210"> | <img src="output/mockups/06-review-confirm.png" alt="Review screen design with an editable journal" width="210"> | <img src="output/mockups/07-timeline.png" alt="Timeline screen design with entries grouped by date" width="210"> |
+
+*Design mockups from the EchoLog repo. For an on-device walkthrough, see [DEMO.md](./DEMO.md).*
+
+- **Talk or type.** Start with a voice reflection, or switch to text when speaking isn’t practical.
+- **Review first.** EchoLog suggests a journal entry, mood, and habit logs. Edit or remove what it got wrong before saving.
+- **Find it later.** Browse the date-grouped timeline or look back at patterns in Progress.
+
+## Meet Echo
+
+Echo is the violet-to-teal sound-wave orb at the center of the Talk screen. It breathes at rest, ripples while you speak, shimmers while processing, and blooms after a save. The native rig lives in [EchoOrb.tsx](./src/components/echo/EchoOrb.tsx).
+
+## How it works
+
+**Voice or text → transcript → suggested journal and logs → review and confirm → save → timeline**
+
+The app uses React Native, Expo SDK 54, Expo Router, and TypeScript. Supabase handles auth, storage, and Edge Functions; OpenAI handles speech-to-text, and Anthropic handles structured suggestions. Suggestions are drafts, not automatic journal entries. Audio retention is opt-in.
+
+See [SPEC.md](./SPEC.md) for the product decisions and [DESIGN.md](./DESIGN.md) for the design system.
 
 ## Setup
 
